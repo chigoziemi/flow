@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
 import { plain } from "@/lib/mentions";
 import { createClient } from "@/lib/supabase/client";
+import { openChannel } from "@/lib/supabase/live";
 import { timeAgo } from "@/lib/time";
 import type { Member, NotificationKind } from "@/lib/types";
 import { Avatar } from "./ui/avatar";
@@ -49,21 +50,16 @@ export function NotificationBell({ userId }: { userId: string }) {
 
   useEffect(() => {
     void load();
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`notifications:${userId}`)
-      .on(
+    return openChannel(`notifications:${userId}`, undefined, (channel) =>
+      channel.on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
         () => {
           void load();
           router.refresh(); // an invite adds a workspace to the sidebar
         },
-      );
-    void supabase.realtime.setAuth().then(() => channel.subscribe());
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      ),
+    );
   }, [userId, load, router]);
 
   const unread = list.filter((n) => !n.read_at).length;
@@ -174,7 +170,7 @@ function describe(n: Notification) {
     case "assigned":
       return <>assigned you to {item}</>;
     case "invited":
-      return <>added you to the {n.workspace?.name ?? ""} workspace</>;
+      return <>added you to {n.workspace?.name ? `“${n.workspace.name}”` : "a workspace"}</>;
   }
 }
 

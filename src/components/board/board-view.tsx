@@ -239,6 +239,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
       {/* Table */}
       <div className="scroll-quiet min-h-0 flex-1 overflow-auto px-8 pb-28 pt-6">
         <DndContext
+          id={`board-${board.id}`} // fixed id: the generated one differs between server and client
           sensors={sensors}
           collisionDetection={closestCenter}
           onDragStart={onDragStart}

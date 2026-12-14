@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
 import { deserialize, parts } from "@/lib/mentions";
 import { createClient } from "@/lib/supabase/client";
+import { openChannel } from "@/lib/supabase/live";
 import { timeAgo } from "@/lib/time";
 import type { Item, ItemUpdate, Member, Role } from "@/lib/types";
 import { Avatar } from "../ui/avatar";
@@ -66,26 +67,26 @@ export function ItemPanel({
       const { data } = await supabase.from("item_updates").select(SELECT).eq("id", id).maybeSingle();
       if (data && !cancelled) upsert(data as ItemUpdate);
     };
-    const channel = supabase
-      .channel(`item:${item.id}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "item_updates", filter: `item_id=eq.${item.id}` },
-        (p) => void refetch(p.new.id as string),
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "item_updates", filter: `item_id=eq.${item.id}` },
-        (p) => void refetch(p.new.id as string),
-      )
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "item_updates" }, (p) =>
-        setUpdates((list) => list?.filter((x) => x.id !== p.old.id) ?? list),
-      );
-    void supabase.realtime.setAuth().then(() => channel.subscribe());
+    const close = openChannel(`item:${item.id}`, undefined, (channel) =>
+      channel
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "item_updates", filter: `item_id=eq.${item.id}` },
+          (p) => void refetch(p.new.id as string),
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "item_updates", filter: `item_id=eq.${item.id}` },
+          (p) => void refetch(p.new.id as string),
+        )
+        .on("postgres_changes", { event: "DELETE", schema: "public", table: "item_updates" }, (p) =>
+          setUpdates((list) => list?.filter((x) => x.id !== p.old.id) ?? list),
+        ),
+    );
 
     return () => {
       cancelled = true;
-      void supabase.removeChannel(channel);
+      close();
     };
   }, [item.id, toast, upsert]);
 

@@ -5,7 +5,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { nextColor } from "@/lib/colors";
 import type { BoardData } from "@/lib/data";
 import { byPosition, positionBetween } from "@/lib/position";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { openChannel } from "@/lib/supabase/live";
 import type { Json } from "@/lib/supabase/database.types";
 import {
   DEFAULT_WIDTH,
@@ -425,64 +427,57 @@ function useLiveBoard(
   const [viewers, setViewers] = useState<Member[]>([]);
 
   useEffect(() => {
-    const supabase = createClient();
     const byBoard = `board_id=eq.${boardId}`;
-    const channel = supabase.channel(`board:${boardId}`, { config: { presence: { key: me.id } } });
 
-    const onRow = <K extends "items" | "groups" | "columns">(key: K, sort?: (a: Row, b: Row) => number) =>
-      (payload: { new: Row }) =>
-        setState((s) => ({ ...s, [key]: upsert(s[key] as unknown as Row[], payload.new, sort) }));
-    const onDelete = (key: "items" | "groups" | "columns") => (payload: { old: Partial<Row> }) => {
-      const id = payload.old.id;
-      if (!id) return;
-      setState((s) => {
-        const list = s[key] as unknown as Row[];
-        if (!list.some((x) => x.id === id)) return s;
-        return { ...s, [key]: list.filter((x) => x.id !== id) };
-      });
-    };
+    const setup = (channel: RealtimeChannel) => {
+      const onRow =
+        <K extends "items" | "groups" | "columns">(key: K, sort?: (a: Row, b: Row) => number) =>
+        (payload: { new: Row }) =>
+          setState((s) => ({ ...s, [key]: upsert(s[key] as unknown as Row[], payload.new, sort) }));
+      const onDelete = (key: "items" | "groups" | "columns") => (payload: { old: Partial<Row> }) => {
+        const id = payload.old.id;
+        if (!id) return;
+        setState((s) => {
+          const list = s[key] as unknown as Row[];
+          if (!list.some((x) => x.id === id)) return s;
+          return { ...s, [key]: list.filter((x) => x.id !== id) };
+        });
+      };
 
-    for (const [table, key, sort] of [
-      ["items", "items", undefined],
-      ["groups", "groups", byPosition],
-      ["board_columns", "columns", byPosition],
-    ] as const) {
+      for (const [table, key, sort] of [
+        ["items", "items", undefined],
+        ["groups", "groups", byPosition],
+        ["board_columns", "columns", byPosition],
+      ] as const) {
+        channel
+          .on("postgres_changes", { event: "INSERT", schema: "public", table, filter: byBoard }, onRow(key, sort as never))
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table, filter: byBoard }, onRow(key, sort as never))
+          // Deletes can't be filtered by column; they only carry the id, so unknown ids are ignored.
+          .on("postgres_changes", { event: "DELETE", schema: "public", table }, onDelete(key));
+      }
+
       channel
-        .on("postgres_changes", { event: "INSERT", schema: "public", table, filter: byBoard }, onRow(key, sort as never))
-        .on("postgres_changes", { event: "UPDATE", schema: "public", table, filter: byBoard }, onRow(key, sort as never))
-        // Deletes can't be filtered by column; they only carry the id, so unknown ids are ignored.
-        .on("postgres_changes", { event: "DELETE", schema: "public", table }, onDelete(key));
-    }
-
-    channel
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "boards", filter: `id=eq.${boardId}` }, (p) =>
-        setState((s) => ({ ...s, board: { ...s.board, ...(p.new as Partial<Board>) } })),
-      )
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "item_updates", filter: byBoard }, (p) =>
-        trackUpdate(p.new.id as string, p.new.item_id as string),
-      )
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "item_updates" }, (p) => {
-        if (p.old.id) trackUpdate(p.old.id as string, null);
-      })
-      .on("presence", { event: "sync" }, () => {
-        const seen = new Map<string, Member>();
-        for (const metas of Object.values(channel.presenceState<Member>())) {
-          for (const m of metas) if (m.id !== me.id) seen.set(m.id, m);
-        }
-        setViewers([...seen.values()]);
-      });
-
-    void supabase.realtime.setAuth().then(() =>
-      channel.subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          void channel.track({ id: me.id, full_name: me.full_name, email: me.email, avatar_color: me.avatar_color });
-        }
-      }),
-    );
-
-    return () => {
-      void supabase.removeChannel(channel);
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "boards", filter: `id=eq.${boardId}` }, (p) =>
+          setState((s) => ({ ...s, board: { ...s.board, ...(p.new as Partial<Board>) } })),
+        )
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "item_updates", filter: byBoard }, (p) =>
+          trackUpdate(p.new.id as string, p.new.item_id as string),
+        )
+        .on("postgres_changes", { event: "DELETE", schema: "public", table: "item_updates" }, (p) => {
+          if (p.old.id) trackUpdate(p.old.id as string, null);
+        })
+        .on("presence", { event: "sync" }, () => {
+          const seen = new Map<string, Member>();
+          for (const metas of Object.values(channel.presenceState<Member>())) {
+            for (const m of metas) if (m.id !== me.id) seen.set(m.id, m);
+          }
+          setViewers([...seen.values()]);
+        });
     };
+
+    return openChannel(`board:${boardId}`, { config: { presence: { key: me.id } } }, setup, (channel) => {
+      void channel.track({ id: me.id, full_name: me.full_name, email: me.email, avatar_color: me.avatar_color });
+    });
   }, [boardId, me, setState, trackUpdate]);
 
   return viewers;
