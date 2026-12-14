@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PasswordInput } from "@/components/ui/password-input";
+import { friendlyAuthError } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/client";
 
 export function ResetPasswordForm() {
@@ -17,7 +18,7 @@ export function ResetPasswordForm() {
     setError(null);
     const { error } = await createClient().auth.updateUser({ password });
     if (error) {
-      setError(error.message);
+      setError(friendlyAuthError(error.message));
       setPending(false);
       return;
     }

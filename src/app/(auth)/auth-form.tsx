@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PasswordInput } from "@/components/ui/password-input";
+import { friendlyAuthError, siteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/client";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
@@ -26,7 +27,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        setError(error.message);
+        setError(friendlyAuthError(error.message));
         setPending(false);
         return;
       }
@@ -41,11 +42,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       password,
       options: {
         data: { full_name: fullName },
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+        emailRedirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
       },
     });
     if (error) {
-      setError(error.message);
+      setError(friendlyAuthError(error.message));
       setPending(false);
       return;
     }

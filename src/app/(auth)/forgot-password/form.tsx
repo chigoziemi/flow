@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { friendlyAuthError, siteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/client";
 
 export function ForgotPasswordForm() {
@@ -15,11 +16,11 @@ export function ForgotPasswordForm() {
     setPending(true);
     setError(null);
     const { error } = await createClient().auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      redirectTo: `${siteUrl()}/auth/callback?next=/reset-password`,
     });
     setPending(false);
     if (error) {
-      setError(error.message);
+      setError(friendlyAuthError(error.message));
       return;
     }
     setSentTo(email);
