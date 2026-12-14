@@ -1,26 +1,160 @@
 @import "tailwindcss";
 
+/* Regwell house palette. Every colour is a variable so dark mode only
+   swaps values; components use the Tailwind names below (bg-paper, text-ink…). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --cream: #f3efe6;
+  --paper: #fbf9f4;
+  --black: #000000;
+  --ink: #1a1917;
+  --grey: #6f6c66;
+  --soft: #a8a49b;
+  --line: #ddd8cc;
+  --wash: #ece7db; /* hover surface */
+  --oxblood: #7a2e2a;
+  --ochre: #b8862b;
+  --oxblood-tint: #f3e4e2;
+  --ochre-tint: #f6ecd6;
+  --select-tint: #efe6d2; /* selected rows */
+  --nav-bg: #000000;
+  --nav-fg: #f3efe6;
+  --link: #2f5a4b;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Label colours for statuses, groups and avatars. White text sits on all
+     of them except sand, which is the empty/default label. */
+  --label-sage: #4f7a5a;
+  --label-ochre: #a8781f;
+  --label-oxblood: #9b3b34;
+  --label-slate: #4a6684;
+  --label-plum: #6e4a6b;
+  --label-teal: #2f6b6b;
+  --label-terracotta: #b0573a;
+  --label-olive: #6b6d33;
+  --label-rose: #a5536a;
+  --label-steel: #5c7887;
+  --label-ink: #2b2a27;
+  --label-sand: #c9c3b6;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    --cream: #151412;
+    --paper: #1d1b18;
+    --black: #f3efe6;
+    --ink: #ede8dc;
+    --grey: #a19c91;
+    --soft: #6e6a61;
+    --line: #33302a;
+    --wash: #26241f;
+    --oxblood: #d08a85;
+    --ochre: #d9b25f;
+    --oxblood-tint: #3a2624;
+    --ochre-tint: #3a3020;
+    --select-tint: #2e2920;
+    --nav-bg: #f3efe6;
+    --nav-fg: #151412;
+    --link: #8fc2ad;
+    --label-ink: #4a4843;
+    --label-sand: #4a463e;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:root[data-theme="dark"] {
+  --cream: #151412;
+  --paper: #1d1b18;
+  --black: #f3efe6;
+  --ink: #ede8dc;
+  --grey: #a19c91;
+  --soft: #6e6a61;
+  --line: #33302a;
+  --wash: #26241f;
+  --oxblood: #d08a85;
+  --ochre: #d9b25f;
+  --oxblood-tint: #3a2624;
+  --ochre-tint: #3a3020;
+  --select-tint: #2e2920;
+  --nav-bg: #f3efe6;
+  --nav-fg: #151412;
+  --link: #8fc2ad;
+  --label-ink: #4a4843;
+  --label-sand: #4a463e;
+}
+
+@theme inline {
+  --font-sans: var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --color-cream: var(--cream);
+  --color-paper: var(--paper);
+  --color-black: var(--black);
+  --color-ink: var(--ink);
+  --color-grey: var(--grey);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-wash: var(--wash);
+  --color-oxblood: var(--oxblood);
+  --color-ochre: var(--ochre);
+  --color-oxblood-tint: var(--oxblood-tint);
+  --color-ochre-tint: var(--ochre-tint);
+  --color-select: var(--select-tint);
+  --color-nav-bg: var(--nav-bg);
+  --color-nav-fg: var(--nav-fg);
+  --color-link: var(--link);
+}
+
+/* Base styles live in a layer so Tailwind utilities (text-cream, bg-black…) can override them. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    height: 100%;
+  }
+
+  body {
+    background: var(--cream);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button,
+  a {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--black);
+    outline-offset: 2px;
+  }
+}
+
+/* Thin, quiet scrollbars for the board's scroll areas. */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* Native date input: match the cell and hide the browser's icon until hover. */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
 }

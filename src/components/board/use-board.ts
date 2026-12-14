@@ -1,0 +1,379 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { nextColor } from "@/lib/colors";
+import type { BoardData } from "@/lib/data";
+import { byPosition, positionBetween } from "@/lib/position";
+import { createClient } from "@/lib/supabase/client";
+import type { Json } from "@/lib/supabase/database.types";
+import {
+  DEFAULT_WIDTH,
+  type Board,
+  type Column,
+  type ColumnType,
+  type Group,
+  type Item,
+  type ItemData,
+} from "@/lib/types";
+import { useToast } from "../ui/toast";
+
+type JsonValue = NonNullable<Json>;
+
+/** The columns of an item that are written on insert. */
+function itemRow(i: Item) {
+  return {
+    id: i.id,
+    board_id: i.board_id,
+    group_id: i.group_id,
+    name: i.name,
+    position: i.position,
+    data: i.data as JsonValue,
+    created_at: i.created_at,
+  };
+}
+
+type State = Pick<BoardData, "board" | "columns" | "groups" | "items">;
+type PgResult = PromiseLike<{ error: { message: string } | null }>;
+
+/**
+ * Board state with optimistic updates: the screen changes at once, the write
+ * goes to Supabase, and if it fails the change is rolled back with a toast.
+ */
+export function useBoard(initial: BoardData) {
+  const [state, setState] = useState<State>({
+    board: initial.board,
+    columns: [...initial.columns].sort(byPosition),
+    groups: [...initial.groups].sort(byPosition),
+    items: initial.items,
+  });
+  // Latest committed state, for event handlers that run between renders.
+  const stateRef = useRef(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  });
+  const toast = useToast();
+  const router = useRouter();
+  const supabase = createClient();
+
+  const mutate = useCallback(
+    async (update: (s: State) => State, request: () => PgResult | Promise<unknown>) => {
+      const before = stateRef.current;
+      setState(update);
+      const res = (await request()) as { error?: { message: string } | null } | undefined;
+      if (res?.error) {
+        setState(before);
+        toast(`Couldn't save: ${res.error.message}`);
+        return false;
+      }
+      return true;
+    },
+    [toast],
+  );
+
+  const boardId = state.board.id;
+
+  const itemsByGroup = useMemo(() => {
+    const map = new Map<string, Item[]>();
+    for (const g of state.groups) map.set(g.id, []);
+    for (const it of state.items) map.get(it.group_id)?.push(it);
+    for (const list of map.values()) list.sort(byPosition);
+    return map;
+  }, [state.groups, state.items]);
+
+  // ---------- Board ----------
+  const updateBoard = (patch: Partial<Pick<Board, "name" | "description" | "item_label">>) =>
+    mutate(
+      (s) => ({ ...s, board: { ...s.board, ...patch } }),
+      async () => {
+        const res = await supabase.from("boards").update(patch).eq("id", boardId);
+        if (!res.error && patch.name) router.refresh(); // sidebar shows the name
+        return res;
+      },
+    );
+
+  // ---------- Groups ----------
+  const addGroup = (atTop = true) => {
+    const groups = stateRef.current.groups;
+    const group: Group = {
+      id: crypto.randomUUID(),
+      board_id: boardId,
+      title: "New group",
+      color: nextColor(groups.map((g) => g.color)),
+      position: atTop ? positionBetween(undefined, groups[0]?.position) : positionBetween(groups.at(-1)?.position, undefined),
+      collapsed: false,
+      created_at: new Date().toISOString(),
+    };
+    void mutate(
+      (s) => ({ ...s, groups: [...s.groups, group].sort(byPosition) }),
+      () => supabase.from("groups").insert(group),
+    );
+    return group.id;
+  };
+
+  const updateGroup = (id: string, patch: Partial<Pick<Group, "title" | "color" | "collapsed">>) =>
+    mutate(
+      (s) => ({ ...s, groups: s.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }),
+      () => supabase.from("groups").update(patch).eq("id", id),
+    );
+
+  const deleteGroup = (id: string) =>
+    mutate(
+      (s) => ({
+        ...s,
+        groups: s.groups.filter((g) => g.id !== id),
+        items: s.items.filter((i) => i.group_id !== id),
+      }),
+      () => supabase.from("groups").delete().eq("id", id),
+    );
+
+  const moveGroup = (id: string, dir: -1 | 1) => {
+    const groups = stateRef.current.groups;
+    const i = groups.findIndex((g) => g.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= groups.length) return;
+    const a = dir === -1 ? groups[j - 1]?.position : groups[j].position;
+    const b = dir === -1 ? groups[j].position : groups[j + 1]?.position;
+    const position = positionBetween(a, b);
+    return mutate(
+      (s) => ({
+        ...s,
+        groups: s.groups.map((g) => (g.id === id ? { ...g, position } : g)).sort(byPosition),
+      }),
+      () => supabase.from("groups").update({ position }).eq("id", id),
+    );
+  };
+
+  // ---------- Items ----------
+  const addItem = (groupId: string, name: string, where: "top" | "bottom" = "bottom") => {
+    const list = itemsByGroup.get(groupId) ?? [];
+    const item: Item = {
+      id: crypto.randomUUID(),
+      board_id: boardId,
+      group_id: groupId,
+      name,
+      position:
+        where === "top"
+          ? positionBetween(undefined, list[0]?.position)
+          : positionBetween(list.at(-1)?.position, undefined),
+      data: {},
+      created_by: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    void mutate(
+      (s) => ({ ...s, items: [...s.items, item] }),
+      () => supabase.from("items").insert(itemRow(item)),
+    );
+    return item.id;
+  };
+
+  const renameItem = (id: string, name: string) =>
+    mutate(
+      (s) => ({ ...s, items: s.items.map((i) => (i.id === id ? { ...i, name } : i)) }),
+      () => supabase.from("items").update({ name }).eq("id", id),
+    );
+
+  const setValue = (itemId: string, columnId: string, value: ItemData[string]) =>
+    mutate(
+      (s) => ({
+        ...s,
+        items: s.items.map((i) => {
+          if (i.id !== itemId) return i;
+          const data = { ...i.data };
+          if (value === null || value === "" || (Array.isArray(value) && value.length === 0)) delete data[columnId];
+          else data[columnId] = value;
+          return { ...i, data };
+        }),
+      }),
+      () =>
+        supabase.rpc("set_item_value", {
+          p_item_id: itemId,
+          p_column_id: columnId,
+          p_value: (value === "" || (Array.isArray(value) && value.length === 0) ? null : value) as Json,
+        }),
+    );
+
+  const deleteItems = (ids: string[]) =>
+    mutate(
+      (s) => ({ ...s, items: s.items.filter((i) => !ids.includes(i.id)) }),
+      () => supabase.from("items").delete().in("id", ids),
+    );
+
+  const duplicateItems = (ids: string[]) => {
+    const copies: Item[] = [];
+    for (const id of ids) {
+      const it = stateRef.current.items.find((i) => i.id === id);
+      if (!it) continue;
+      const list = itemsByGroup.get(it.group_id) ?? [];
+      const idx = list.findIndex((x) => x.id === id);
+      copies.push({
+        ...it,
+        id: crypto.randomUUID(),
+        name: `${it.name} (copy)`.slice(0, 255),
+        position: positionBetween(it.position, list[idx + 1]?.position),
+        created_at: new Date().toISOString(),
+      });
+    }
+    return mutate(
+      (s) => ({ ...s, items: [...s.items, ...copies] }),
+      () =>
+        supabase.from("items").insert(copies.map(itemRow)),
+    );
+  };
+
+  const moveItemsToGroup = (ids: string[], groupId: string) => {
+    const list = itemsByGroup.get(groupId) ?? [];
+    let last = list.at(-1)?.position ?? 0;
+    const positions = new Map(ids.map((id) => [id, (last = last + 1)]));
+    return mutate(
+      (s) => ({
+        ...s,
+        items: s.items.map((i) => (positions.has(i.id) ? { ...i, group_id: groupId, position: positions.get(i.id)! } : i)),
+      }),
+      async () => {
+        const results = await Promise.all(
+          ids.map((id) =>
+            supabase.from("items").update({ group_id: groupId, position: positions.get(id)! }).eq("id", id),
+          ),
+        );
+        return results.find((r) => r.error) ?? { error: null };
+      },
+    );
+  };
+
+  /** Local-only move used while dragging; persistItemPosition saves the result. */
+  const placeItemLocally = (id: string, groupId: string, position: number) =>
+    setState((s) => ({
+      ...s,
+      items: s.items.map((i) => (i.id === id ? { ...i, group_id: groupId, position } : i)),
+    }));
+
+  const persistItemPosition = (
+    id: string,
+    original: { group_id: string; position: number },
+    final: { group_id: string; position: number },
+  ) => {
+    placeItemLocally(id, final.group_id, final.position);
+    if (final.group_id === original.group_id && final.position === original.position) return;
+    void supabase
+      .from("items")
+      .update({ group_id: final.group_id, position: final.position })
+      .eq("id", id)
+      .then(({ error }) => {
+        if (error) {
+          placeItemLocally(id, original.group_id, original.position);
+          toast(`Couldn't move item: ${error.message}`);
+        }
+      });
+  };
+
+  /** Puts deleted items back (the toast's Undo). */
+  const restoreItems = (items: Item[]) =>
+    mutate(
+      (s) => ({ ...s, items: [...s.items, ...items] }),
+      () =>
+        supabase.from("items").insert(items.map(itemRow)),
+    );
+
+  // ---------- Columns ----------
+  const addColumn = (type: ColumnType, title: string) => {
+    const cols = stateRef.current.columns;
+    const column: Column = {
+      id: crypto.randomUUID(),
+      board_id: boardId,
+      title,
+      type,
+      width: DEFAULT_WIDTH[type],
+      position: positionBetween(cols.at(-1)?.position, undefined),
+      settings:
+        type === "status"
+          ? {
+              labels: [
+                { id: crypto.randomUUID().slice(0, 8), text: "Working on it", color: "ochre" },
+                { id: crypto.randomUUID().slice(0, 8), text: "Stuck", color: "oxblood" },
+                { id: crypto.randomUUID().slice(0, 8), text: "Done", color: "sage" },
+              ],
+            }
+          : {},
+      created_at: new Date().toISOString(),
+    };
+    void mutate(
+      (s) => ({ ...s, columns: [...s.columns, column] }),
+      () => supabase.from("board_columns").insert({ ...column, settings: column.settings as JsonValue }),
+    );
+    return column.id;
+  };
+
+  const updateColumn = (id: string, patch: Partial<Pick<Column, "title" | "width" | "settings">>) =>
+    mutate(
+      (s) => ({ ...s, columns: s.columns.map((c) => (c.id === id ? { ...c, ...patch } : c)) }),
+      () =>
+        supabase
+          .from("board_columns")
+          .update({ ...patch, settings: patch.settings as JsonValue | undefined })
+          .eq("id", id),
+    );
+
+  /** Width changes while dragging the resize handle; saved once on release. */
+  const resizeColumnLocally = (id: string, width: number) =>
+    setState((s) => ({ ...s, columns: s.columns.map((c) => (c.id === id ? { ...c, width } : c)) }));
+
+  const deleteColumn = (id: string) =>
+    mutate(
+      (s) => ({
+        ...s,
+        columns: s.columns.filter((c) => c.id !== id),
+        items: s.items.map((i) => {
+          if (!(id in i.data)) return i;
+          const data = { ...i.data };
+          delete data[id];
+          return { ...i, data };
+        }),
+      }),
+      () => supabase.rpc("delete_column", { p_column_id: id }),
+    );
+
+  const moveColumn = (id: string, dir: -1 | 1) => {
+    const cols = stateRef.current.columns;
+    const i = cols.findIndex((c) => c.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= cols.length) return;
+    const a = dir === -1 ? cols[j - 1]?.position : cols[j].position;
+    const b = dir === -1 ? cols[j].position : cols[j + 1]?.position;
+    const position = positionBetween(a, b);
+    return mutate(
+      (s) => ({
+        ...s,
+        columns: s.columns.map((c) => (c.id === id ? { ...c, position } : c)).sort(byPosition),
+      }),
+      () => supabase.from("board_columns").update({ position }).eq("id", id),
+    );
+  };
+
+  return {
+    ...state,
+    itemsByGroup,
+    updateBoard,
+    addGroup,
+    updateGroup,
+    deleteGroup,
+    moveGroup,
+    addItem,
+    renameItem,
+    setValue,
+    deleteItems,
+    duplicateItems,
+    moveItemsToGroup,
+    placeItemLocally,
+    persistItemPosition,
+    restoreItems,
+    addColumn,
+    updateColumn,
+    resizeColumnLocally,
+    deleteColumn,
+    moveColumn,
+  };
+}
+
+export type BoardApi = ReturnType<typeof useBoard>;

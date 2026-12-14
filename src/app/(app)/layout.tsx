@@ -1,0 +1,45 @@
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { Logo } from "@/components/logo";
+import { Sidebar } from "@/components/sidebar";
+import { TopBar } from "@/components/top-bar";
+import { ToastProvider } from "@/components/ui/toast";
+import { getShell } from "@/lib/data";
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <ToastProvider>
+      <div className="flex h-screen flex-col">
+        <Suspense fallback={<TopBarFrame />}>
+          <TopBarLoader />
+        </Suspense>
+        <div className="flex min-h-0 flex-1">
+          <Suspense fallback={<div className="hidden w-64 shrink-0 border-r border-line bg-paper md:block" />}>
+            <SidebarLoader />
+          </Suspense>
+          <main className="min-w-0 flex-1 overflow-hidden">{children}</main>
+        </div>
+      </div>
+    </ToastProvider>
+  );
+}
+
+function TopBarFrame() {
+  return (
+    <header className="flex h-12 shrink-0 items-center bg-nav-bg px-4 text-nav-fg">
+      <Logo />
+    </header>
+  );
+}
+
+async function TopBarLoader() {
+  const shell = await getShell();
+  if (!shell) redirect("/login");
+  return <TopBar profile={shell.profile} />;
+}
+
+async function SidebarLoader() {
+  const shell = await getShell();
+  if (!shell) return null;
+  return <Sidebar workspaces={shell.workspaces} />;
+}

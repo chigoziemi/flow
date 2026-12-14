@@ -1,0 +1,287 @@
+"use client";
+
+import {
+  ChevronDown,
+  ChevronRight,
+  Home,
+  LayoutGrid,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Trash2,
+  Pencil,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { createBoard, createWorkspace, deleteWorkspace, renameWorkspace } from "@/app/(app)/actions";
+import { colorVar } from "@/lib/colors";
+import type { WorkspaceWithBoards } from "@/lib/data";
+import { EditableText } from "./ui/editable-text";
+import { MenuItem, Popover } from "./ui/popover";
+import { useToast } from "./ui/toast";
+
+export function Sidebar({ workspaces }: { workspaces: WorkspaceWithBoards[] }) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+  const [query, setQuery] = useState("");
+  const [addingWorkspace, setAddingWorkspace] = useState(false);
+  const [, startTransition] = useTransition();
+  const router = useRouter();
+  const toast = useToast();
+
+  if (collapsed) {
+    return (
+      <aside className="hidden w-12 shrink-0 flex-col items-center gap-2 border-r border-line bg-paper py-3 md:flex">
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          aria-label="Expand sidebar"
+          className="rounded-md p-1.5 hover:bg-wash"
+        >
+          <PanelLeftOpen size={18} />
+        </button>
+      </aside>
+    );
+  }
+
+  const q = query.trim().toLowerCase();
+
+  return (
+    <aside className="scroll-quiet hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-paper md:flex">
+      <div className="flex items-center justify-between px-3 pb-1 pt-3">
+        <Link
+          href="/home"
+          className={`flex flex-1 items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-wash ${
+            pathname === "/home" ? "bg-wash font-medium" : ""
+          }`}
+        >
+          <Home size={16} className="opacity-70" /> Home
+        </Link>
+        <button
+          type="button"
+          onClick={() => setCollapsed(true)}
+          aria-label="Collapse sidebar"
+          className="ml-1 rounded-md p-1.5 text-grey hover:bg-wash"
+        >
+          <PanelLeftClose size={17} />
+        </button>
+      </div>
+
+      <div className="px-3 py-2">
+        <label className="flex items-center gap-2 rounded-md border border-line px-2 py-1 text-sm focus-within:border-ink">
+          <Search size={14} className="text-grey" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a board"
+            className="w-full bg-transparent outline-none placeholder:text-soft"
+          />
+        </label>
+      </div>
+
+      <nav className="flex-1 space-y-1 px-3 pb-3">
+        {workspaces.map((ws) => (
+          <WorkspaceSection
+            key={ws.id}
+            workspace={ws}
+            query={q}
+            pathname={pathname}
+            canDelete={workspaces.length > 1}
+          />
+        ))}
+
+        {addingWorkspace ? (
+          <div className="px-2 py-1">
+            <EditableText
+              value=""
+              autoEdit
+              placeholder="Workspace name"
+              maxLength={80}
+              onCancel={() => setAddingWorkspace(false)}
+              inputClassName="w-full py-1 text-sm"
+              onSave={(name) => {
+                setAddingWorkspace(false);
+                startTransition(async () => {
+                  const res = await createWorkspace(name);
+                  if (res && "error" in res) toast(res.error ?? "Could not create workspace");
+                  else router.refresh();
+                });
+              }}
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAddingWorkspace(true)}
+            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-grey hover:bg-wash hover:text-ink"
+          >
+            <Plus size={15} /> Add workspace
+          </button>
+        )}
+      </nav>
+    </aside>
+  );
+}
+
+function WorkspaceSection({
+  workspace,
+  query,
+  pathname,
+  canDelete,
+}: {
+  workspace: WorkspaceWithBoards;
+  query: string;
+  pathname: string;
+  canDelete: boolean;
+}) {
+  const [open, setOpen] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const menuAnchor = useRef<HTMLButtonElement>(null);
+  const toast = useToast();
+
+  const boards = query
+    ? workspace.boards.filter((b) => b.name.toLowerCase().includes(query))
+    : workspace.boards;
+  if (query && boards.length === 0) return null;
+
+  return (
+    <div className="pt-2">
+      <div className="group flex items-center gap-1">
+        {renaming ? (
+          <div className="flex min-w-0 flex-1 px-1 py-1">
+            <EditableText
+              value={workspace.name}
+              autoEdit
+              maxLength={80}
+              onCancel={() => setRenaming(false)}
+              inputClassName="w-full py-0.5 text-sm"
+              onSave={(name) => {
+                setRenaming(false);
+                startTransition(async () => {
+                  const res = await renameWorkspace(workspace.id, name);
+                  if (res?.error) toast(res.error);
+                });
+              }}
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-wash"
+          >
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold text-white"
+              style={{ background: colorVar(workspace.color) }}
+            >
+              {workspace.name[0]?.toUpperCase()}
+            </span>
+            <span className="truncate text-sm font-medium">{workspace.name}</span>
+            {open ? (
+              <ChevronDown size={14} className="ml-auto shrink-0 text-grey" />
+            ) : (
+              <ChevronRight size={14} className="ml-auto shrink-0 text-grey" />
+            )}
+          </button>
+        )}
+        <button
+          ref={menuAnchor}
+          type="button"
+          onClick={() => setMenuOpen((o) => !o)}
+          aria-label={`${workspace.name} options`}
+          className="rounded-md p-1 text-grey opacity-0 hover:bg-wash group-hover:opacity-100 focus:opacity-100"
+        >
+          <MoreHorizontal size={16} />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(true);
+            setAdding(true);
+          }}
+          aria-label={`New board in ${workspace.name}`}
+          className="rounded-md p-1 text-grey opacity-0 hover:bg-wash group-hover:opacity-100 focus:opacity-100"
+        >
+          <Plus size={16} />
+        </button>
+        <Popover anchorRef={menuAnchor} open={menuOpen} onClose={() => setMenuOpen(false)} className="w-48 p-1.5">
+          <MenuItem
+            icon={<Pencil size={14} />}
+            onClick={() => {
+              setMenuOpen(false);
+              setRenaming(true);
+            }}
+          >
+            Rename workspace
+          </MenuItem>
+          {canDelete && (
+            <MenuItem
+              danger
+              icon={<Trash2 size={14} />}
+              onClick={() => {
+                setMenuOpen(false);
+                if (!confirm(`Delete "${workspace.name}" and all of its boards? This can't be undone.`)) return;
+                startTransition(async () => {
+                  const res = await deleteWorkspace(workspace.id);
+                  if (res?.error) toast(res.error);
+                });
+              }}
+            >
+              Delete workspace
+            </MenuItem>
+          )}
+        </Popover>
+      </div>
+
+      {open && (
+        <ul className="mt-0.5 space-y-px">
+          {boards.map((b) => {
+            const active = pathname === `/boards/${b.id}`;
+            return (
+              <li key={b.id}>
+                <Link
+                  href={`/boards/${b.id}`}
+                  className={`flex items-center gap-2.5 rounded-md py-1.5 pl-4 pr-2 text-sm hover:bg-wash ${
+                    active ? "bg-ochre-tint font-medium" : ""
+                  }`}
+                >
+                  <LayoutGrid size={15} className="shrink-0 opacity-60" />
+                  <span className="truncate">{b.name}</span>
+                </Link>
+              </li>
+            );
+          })}
+          {adding && (
+            <li className="py-1 pl-4 pr-2">
+              <EditableText
+                value=""
+                autoEdit
+                placeholder="Board name"
+                maxLength={120}
+                onCancel={() => setAdding(false)}
+                inputClassName="w-full py-1 text-sm"
+                onSave={(name) => {
+                  setAdding(false);
+                  startTransition(async () => {
+                    const res = await createBoard(workspace.id, name);
+                    if (res?.error) toast(res.error);
+                  });
+                }}
+              />
+            </li>
+          )}
+          {pending && <li className="py-1.5 pl-4 text-sm text-grey">Working…</li>}
+          {!adding && workspace.boards.length === 0 && (
+            <li className="py-1.5 pl-4 text-sm text-grey">No boards yet</li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}

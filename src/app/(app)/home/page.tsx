@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { LayoutGrid } from "lucide-react";
+import { colorVar } from "@/lib/colors";
+import { getShell } from "@/lib/data";
+import { NewBoardCard } from "./new-board-card";
+
+export const metadata: Metadata = { title: "Home" };
+
+export default function HomePage() {
+  return (
+    <div className="scroll-quiet h-full overflow-y-auto">
+      <Suspense fallback={<div className="mx-auto max-w-5xl px-8 py-10 text-grey">Loading…</div>}>
+        <HomeContent />
+      </Suspense>
+    </div>
+  );
+}
+
+async function HomeContent() {
+  const shell = await getShell();
+  if (!shell) return null;
+  const firstName = shell.profile.full_name?.split(" ")[0];
+
+  return (
+    <div className="mx-auto max-w-5xl px-8 py-10">
+      <h1 className="font-serif text-4xl">Welcome back{firstName ? `, ${firstName}` : ""}.</h1>
+      <p className="mt-1 text-grey">Pick up a board, or start a new one.</p>
+
+      {shell.workspaces.map((ws) => (
+        <section key={ws.id} className="mt-10">
+          <div className="mb-3 flex items-center gap-2.5 border-b border-line pb-2">
+            <span
+              className="flex h-6 w-6 items-center justify-center rounded-md text-xs font-semibold text-white"
+              style={{ background: colorVar(ws.color) }}
+            >
+              {ws.name[0]?.toUpperCase()}
+            </span>
+            <h2 className="font-medium">{ws.name}</h2>
+            <span className="text-sm text-grey">
+              {ws.boards.length} {ws.boards.length === 1 ? "board" : "boards"}
+            </span>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+            {ws.boards.map((b) => (
+              <Link
+                key={b.id}
+                href={`/boards/${b.id}`}
+                className="group flex flex-col rounded-lg border border-line bg-paper p-4 transition-colors hover:border-ink"
+              >
+                <span className="mb-6 flex h-9 w-9 items-center justify-center rounded-md bg-ochre-tint text-ochre">
+                  <LayoutGrid size={18} />
+                </span>
+                <span className="font-medium group-hover:underline group-hover:underline-offset-2">{b.name}</span>
+                <span className="text-sm text-grey">{ws.name}</span>
+              </Link>
+            ))}
+            <NewBoardCard workspaceId={ws.id} />
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
