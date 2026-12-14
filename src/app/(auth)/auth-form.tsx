@@ -1,9 +1,9 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { PasswordInput } from "@/components/ui/password-input";
 import { createClient } from "@/lib/supabase/client";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
@@ -88,7 +88,16 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <Field label="Full name" name="full_name" autoComplete="name" required />
       )}
       <Field label="Work email" name="email" type="email" autoComplete="email" required />
-      <PasswordField autoComplete={mode === "login" ? "current-password" : "new-password"} />
+      <PasswordInput
+        autoComplete={mode === "login" ? "current-password" : "new-password"}
+        aside={
+          mode === "login" && (
+            <Link href="/forgot-password" className="text-sm text-link underline-offset-2 hover:underline">
+              Forgot password?
+            </Link>
+          )
+        }
+      />
 
       {error && (
         <p role="alert" className="rounded-md bg-oxblood-tint px-3 py-2 text-sm text-oxblood">
@@ -127,41 +136,6 @@ function Field(props: React.InputHTMLAttributes<HTMLInputElement> & { label: str
         className="w-full rounded-md border border-line bg-paper px-3 py-2 outline-none transition-colors focus:border-ink"
       />
     </label>
-  );
-}
-
-/** Password input with an eye button to show or hide what's typed. */
-function PasswordField({ autoComplete }: { autoComplete: string }) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor="password" className="block text-sm font-medium">
-        Password
-      </label>
-      <div className="relative">
-        <input
-          id="password"
-          name="password"
-          type={visible ? "text" : "password"}
-          autoComplete={autoComplete}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          required
-          className="w-full rounded-md border border-line bg-paper py-2 pl-3 pr-11 outline-none transition-colors focus:border-ink"
-        />
-        <button
-          type="button"
-          onClick={() => setVisible((v) => !v)}
-          aria-label={visible ? "Hide password" : "Show password"}
-          aria-pressed={visible}
-          aria-controls="password"
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-grey hover:text-ink"
-        >
-          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </div>
-    </div>
   );
 }
 
