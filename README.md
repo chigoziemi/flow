@@ -10,7 +10,7 @@ Auth, RLS), deployed on Vercel.
 ## Getting started
 
 ```bash
-cp .env.example .env.local   # fill in the Supabase URL and publishable key
+cp .env.example .env.local   # Supabase URL + publishable key; SUPABASE_SECRET_KEY only for invites
 npm install
 npm run dev
 ```
@@ -27,6 +27,15 @@ npm run dev
 - **Board UI** (`src/components/board`): `use-board.ts` holds board state and applies every
   change optimistically, rolling back with a toast if Supabase rejects it. Single cells are saved
   with the `set_item_value` RPC so concurrent edits to different cells never clobber each other.
+- **Collaboration**: item updates live in `item_updates` (side panel, `?item=<id>` in the URL).
+  Mentions are stored inline as `@[Name](user-id)`; database triggers turn mentions and new
+  People-column assignments into `notifications`. Boards, updates and notifications stay live
+  through Supabase Realtime (same RLS as reads); open channels with `openChannel()` in
+  `src/lib/supabase/live.ts`, not `supabase.channel()` directly. The board channel also carries
+  presence ("viewing now").
+- **Invites**: owners and admins invite from the members dialog. The server action checks the
+  caller's role with their own session, then uses the secret key (`src/lib/supabase/admin.ts`) to
+  send Supabase's invite email to new people or add existing accounts directly.
 - **Styling**: Regwell palette and fonts in `src/app/globals.css`; label colours are stored as keys
   (`sage`, `ochre`, …) and resolved to CSS variables, so dark mode can adjust them.
 
@@ -34,7 +43,8 @@ npm run dev
 
 1. **Core** (done): auth, workspaces, boards, groups, items, six column types, drag and drop,
    bulk actions, search and person filter.
-2. **Collaboration**: item updates/comments, realtime, @mentions, notifications, invites.
+2. **Collaboration** (done): item updates, realtime sync and presence, @mentions, notifications,
+   workspace invites and members.
 3. **Views**: Kanban, Calendar, Timeline; sort and advanced filters.
 4. **Power**: automations, dashboards, forms, files, templates.
 
