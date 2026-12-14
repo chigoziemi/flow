@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { SET_PASSWORD_COOKIE } from "@/lib/set-password-cookie";
 
 const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/verify", "/auth"];
 /** The only paths a reset/invite-link session may use before it sets a password. */
@@ -47,7 +48,9 @@ export async function proxy(request: NextRequest) {
   // A session from a reset or invite link only proves access to the inbox. Until a
   // new password is saved (which starts a fresh password session), the only page
   // it can use is /reset-password.
-  if (signedIn && mustChoosePassword(data?.claims?.amr) && !SET_PASSWORD_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) {
+  const mustSetPassword =
+    signedIn && request.cookies.get(SET_PASSWORD_COOKIE)?.value === data?.claims?.session_id;
+  if (mustSetPassword && !SET_PASSWORD_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) {
     const url = request.nextUrl.clone();
     url.pathname = "/reset-password";
     url.search = "";
@@ -62,12 +65,6 @@ export async function proxy(request: NextRequest) {
   }
 
   return response;
-}
-
-function mustChoosePassword(amr: unknown) {
-  if (!Array.isArray(amr)) return false;
-  const methods = amr.map((entry) => (typeof entry === "string" ? entry : entry?.method));
-  return methods.some((m) => m === "recovery" || m === "invite") && !methods.includes("password");
 }
 
 function redirectWithCookies(url: URL, from: NextResponse) {

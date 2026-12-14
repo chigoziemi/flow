@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { markMustSetPassword } from "@/lib/set-password";
 import { friendlyAuthError } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,6 +38,11 @@ export async function verifyEmailLink(_prev: { error: string } | null, form: For
         ? "This link has expired or was already used. Request a new one and try again."
         : friendlyAuthError(error.message),
     };
+  }
+  if (DESTINATION[type] === "/reset-password") {
+    const { data } = await supabase.auth.getClaims();
+    const sessionId = data?.claims?.session_id;
+    if (typeof sessionId === "string") await markMustSetPassword(sessionId);
   }
   redirect(DESTINATION[type]);
 }
