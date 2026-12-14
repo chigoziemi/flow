@@ -24,7 +24,7 @@ import { colorVar, LABEL_COLORS, onColor } from "@/lib/colors";
 import { COLUMN_TYPES, type Column, type ColumnType, type Group, type Item, type Member } from "@/lib/types";
 import { EditableText } from "../ui/editable-text";
 import { MenuDivider, MenuItem, Popover } from "../ui/popover";
-import { Cell, formatDate, formatNumber } from "./cells";
+import { asTimeline, Cell, formatDate, formatNumber } from "./cells";
 import type { BoardApi } from "./use-board";
 
 export const LEAD_WIDTH = 380;
@@ -611,6 +611,18 @@ function Summary({ column, items }: { column: Column; items: Item[] }) {
     if (!dates.length) return null;
     const first = dates[0];
     const last = dates.at(-1)!;
+    return (
+      <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs text-paper">
+        {first === last ? formatDate(first) : `${formatDate(first)} – ${formatDate(last)}`}
+      </span>
+    );
+  }
+
+  if (column.type === "timeline") {
+    const ranges = items.map((i) => asTimeline(i.data[column.id])).filter((r) => r !== null);
+    if (!ranges.length) return null;
+    const first = ranges.map((r) => r.from).sort()[0];
+    const last = ranges.map((r) => r.to).sort().at(-1)!;
     return (
       <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs text-paper">
         {first === last ? formatDate(first) : `${formatDate(first)} – ${formatDate(last)}`}

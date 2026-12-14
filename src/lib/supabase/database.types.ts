@@ -65,6 +65,7 @@ export type Database = {
           name: string
           position: number
           updated_at: string
+          view_settings: NonNullable<Json>
           workspace_id: string
         }
         Insert: {
@@ -76,6 +77,7 @@ export type Database = {
           name: string
           position?: number
           updated_at?: string
+          view_settings?: NonNullable<Json>
           workspace_id: string
         }
         Update: {
@@ -87,6 +89,7 @@ export type Database = {
           name?: string
           position?: number
           updated_at?: string
+          view_settings?: NonNullable<Json>
           workspace_id?: string
         }
         Relationships: [

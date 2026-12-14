@@ -3,7 +3,8 @@
 import { Check, CircleUserRound, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { colorVar, LABEL_COLORS, onColor } from "@/lib/colors";
-import type { Column, ColumnSettings, ItemData, Member, StatusLabel } from "@/lib/types";
+import { addDays, daysBetween, formatDate, formatRange, isIsoDate, todayIso } from "@/lib/dates";
+import type { Column, ColumnSettings, ItemData, Member, StatusLabel, TimelineValue } from "@/lib/types";
 import { Avatar } from "../ui/avatar";
 import { Popover } from "../ui/popover";
 
@@ -29,6 +30,8 @@ export function Cell(props: CellProps) {
       return <NumberCell {...props} />;
     case "checkbox":
       return <CheckboxCell {...props} />;
+    case "timeline":
+      return <TimelineCell {...props} />;
     default:
       return <TextCell {...props} />;
   }
@@ -273,7 +276,7 @@ function PersonCell({ value, onChange, members }: CellProps) {
           {filtered.length === 0 && <p className="px-2 py-2 text-sm text-grey">No one matches.</p>}
         </div>
         <p className="mt-1.5 border-t border-line px-2 pt-2 text-xs text-grey">
-          Inviting teammates comes in the next phase.
+          Missing someone? Use Invite at the top of the board.
         </p>
       </Popover>
     </>
@@ -282,18 +285,7 @@ function PersonCell({ value, onChange, members }: CellProps) {
 
 // ---------------- Date ----------------
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-const dateFormatYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-
-export function formatDate(iso: string) {
-  const d = new Date(`${iso}T00:00:00`);
-  return (d.getFullYear() === new Date().getFullYear() ? dateFormat : dateFormatYear).format(d);
-}
-
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+export { formatDate };
 
 function DateCell({ value, onChange }: CellProps) {
   const [open, setOpen] = useState(false);
@@ -456,5 +448,120 @@ function CheckboxCell({ value, onChange }: CellProps) {
         {on && <Check size={13} strokeWidth={3} />}
       </span>
     </button>
+  );
+}
+
+// ---------------- Timeline ----------------
+
+export function asTimeline(value: unknown): TimelineValue | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const v = value as Partial<TimelineValue>;
+  return isIsoDate(v.from) && isIsoDate(v.to) ? { from: v.from, to: v.to } : null;
+}
+
+function TimelineCell({ value, onChange }: CellProps) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const range = asTimeline(value);
+  const today = todayIso();
+
+  // How far through the range today is, for the fill (Monday-style).
+  let progress = 0;
+  if (range) {
+    const total = daysBetween(range.from, range.to) + 1;
+    progress = Math.max(0, Math.min(1, (daysBetween(range.from, today) + 1) / total));
+  }
+
+  function save(from: string, to: string) {
+    if (!from || !to) return;
+    onChange(from <= to ? { from, to } : { from: to, to: from });
+  }
+
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="group/tl flex h-full w-full items-center justify-center px-2 hover:bg-wash"
+      >
+        {range ? (
+          <span
+            className="relative w-full overflow-hidden rounded-full py-0.5 text-center text-[12px] font-medium text-paper"
+            style={{ background: "var(--soft)" }}
+          >
+            <span className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${progress * 100}%` }} />
+            <span className="relative">{formatRange(range.from, range.to)}</span>
+          </span>
+        ) : (
+          <span className="text-[13px] text-soft opacity-0 group-hover/tl:opacity-100">+ Set dates</span>
+        )}
+      </button>
+      <Popover anchorRef={anchor} open={open} onClose={() => setOpen(false)} align="center" className="w-64 space-y-2.5 p-3">
+        <TimelineEditor range={range} onSave={save} />
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              save(today, addDays(today, 6));
+              setOpen(false);
+            }}
+            className="flex-1 rounded-md border border-line py-1 text-sm hover:bg-wash"
+          >
+            Next 7 days
+          </button>
+          {range && (
+            <button
+              type="button"
+              onClick={() => {
+                onChange(null);
+                setOpen(false);
+              }}
+              className="flex-1 rounded-md border border-line py-1 text-sm text-oxblood hover:bg-wash"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </Popover>
+    </>
+  );
+}
+
+function TimelineEditor({ range, onSave }: { range: TimelineValue | null; onSave: (from: string, to: string) => void }) {
+  const [from, setFrom] = useState(range?.from ?? "");
+  const [to, setTo] = useState(range?.to ?? "");
+  const input = "w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-ink";
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <label className="space-y-1 text-xs text-grey">
+        Start
+        <input
+          type="date"
+          autoFocus
+          value={from}
+          onChange={(e) => {
+            setFrom(e.target.value);
+            const end = to && to >= e.target.value ? to : e.target.value;
+            setTo(end);
+            onSave(e.target.value, end);
+          }}
+          className={input}
+        />
+      </label>
+      <label className="space-y-1 text-xs text-grey">
+        End
+        <input
+          type="date"
+          value={to}
+          min={from || undefined}
+          onChange={(e) => {
+            setTo(e.target.value);
+            onSave(from || e.target.value, e.target.value);
+          }}
+          className={input}
+        />
+      </label>
+    </div>
   );
 }

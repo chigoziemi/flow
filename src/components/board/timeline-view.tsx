@@ -1,0 +1,394 @@
+"use client";
+
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { colorVar, onColor } from "@/lib/colors";
+import { addDays, daysBetween, formatRange, fromIso, isIsoDate, startOfWeek, todayIso } from "@/lib/dates";
+import type { Column, Group, Item, Member } from "@/lib/types";
+import { asTimeline } from "./cells";
+import type { BoardApi } from "./use-board";
+import { assignees, AvatarStack, ColumnPicker, NeedsColumn, viewColumn, type ViewProps } from "./view-common";
+
+const ZOOMS = [
+  { id: "days", label: "Days", width: 36 },
+  { id: "weeks", label: "Weeks", width: 14 },
+  { id: "months", label: "Months", width: 5 },
+] as const;
+type Zoom = (typeof ZOOMS)[number]["id"];
+
+const NAME_WIDTH = 280;
+const ROW = 40;
+const MONTH = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" });
+const DOW = new Intl.DateTimeFormat("en-GB", { weekday: "narrow" });
+
+type Range = { from: string; to: string };
+
+function rangeOf(item: Item, column: Column): Range | null {
+  const v = item.data[column.id];
+  if (column.type === "date") return isIsoDate(v) ? { from: v, to: v } : null;
+  return asTimeline(v);
+}
+
+/** Gantt-style view: a bar per item across its dates. Drag a bar to move it, its ends to resize. */
+export function TimelineView({ api, items, members, onOpenItem }: ViewProps) {
+  const { column, candidates, choose } = viewColumn(api, "timeline", ["timeline", "date"]);
+  const [zoom, setZoom] = useState<Zoom>("days");
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const scroller = useRef<HTMLDivElement>(null);
+  const dayWidth = ZOOMS.find((z) => z.id === zoom)!.width;
+  const today = todayIso();
+
+  // Visible span: everything with dates, plus room around today.
+  const span = useMemo(() => {
+    let from = addDays(today, -14);
+    let to = addDays(today, 60);
+    if (column) {
+      for (const item of items) {
+        const r = rangeOf(item, column);
+        if (!r) continue;
+        if (r.from < from) from = r.from;
+        if (r.to > to) to = r.to;
+      }
+    }
+    const start = startOfWeek(addDays(from, -7));
+    const minDays = zoom === "months" ? 365 : zoom === "weeks" ? 140 : 70;
+    const end = addDays(to, 14) > addDays(start, minDays) ? addDays(to, 14) : addDays(start, minDays);
+    return { start, days: daysBetween(start, end) + 1 };
+  }, [items, column, today, zoom]);
+
+  // Open centred near today, and keep today in view when zoom changes.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = Math.max(0, daysBetween(span.start, today) * dayWidth - 120);
+  }, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!column) {
+    return (
+      <NeedsColumn
+        title="Timeline needs dates"
+        body="Each item becomes a bar from its start to its end date. Add a Timeline column to plan with ranges."
+        action="Add a Timeline column"
+        onAdd={() => choose(api.addColumn("timeline", "Timeline"))}
+      />
+    );
+  }
+
+  const width = span.days * dayWidth;
+  const groups = api.groups.filter((g) => items.some((i) => i.group_id === g.id));
+  const x = (iso: string) => daysBetween(span.start, iso) * dayWidth;
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex flex-wrap items-center gap-4 px-8 py-3">
+        <div className="flex rounded-md border border-line p-0.5 text-sm" role="group" aria-label="Zoom">
+          {ZOOMS.map((z) => (
+            <button
+              key={z.id}
+              type="button"
+              aria-pressed={zoom === z.id}
+              onClick={() => setZoom(z.id)}
+              className={`rounded px-2.5 py-0.5 ${zoom === z.id ? "bg-ink text-paper" : "hover:bg-wash"}`}
+            >
+              {z.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (scroller.current) scroller.current.scrollLeft = Math.max(0, x(today) - 120);
+          }}
+          className="rounded-md border border-line px-3 py-1 text-sm hover:bg-wash"
+        >
+          Today
+        </button>
+        <div className="ml-auto">
+          <ColumnPicker label="Dates from" value={column.id} columns={candidates} onChange={choose} />
+        </div>
+      </div>
+
+      <div ref={scroller} className="scroll-quiet relative min-h-0 flex-1 overflow-auto border-t border-line">
+        <div className="relative" style={{ width: NAME_WIDTH + width }}>
+          <Scale start={span.start} days={span.days} dayWidth={dayWidth} zoom={zoom} today={today} />
+
+          {/* today line */}
+          <div
+            className="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-oxblood"
+            style={{ left: NAME_WIDTH + x(today) + dayWidth / 2 }}
+            aria-hidden
+          />
+
+          {groups.map((g) => (
+            <GroupRows
+              key={g.id}
+              api={api}
+              group={g}
+              items={items.filter((i) => i.group_id === g.id)}
+              column={column}
+              members={members}
+              collapsed={collapsed.has(g.id)}
+              onToggle={() =>
+                setCollapsed((s) => {
+                  const n = new Set(s);
+                  if (n.has(g.id)) n.delete(g.id);
+                  else n.add(g.id);
+                  return n;
+                })
+              }
+              spanStart={span.start}
+              dayWidth={dayWidth}
+              width={width}
+              onOpenItem={onOpenItem}
+            />
+          ))}
+          {groups.length === 0 && <p className="sticky left-0 px-8 py-12 text-grey">No items to show.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Scale({ start, days, dayWidth, zoom, today }: { start: string; days: number; dayWidth: number; zoom: Zoom; today: string }) {
+  const months: { label: string; left: number; width: number }[] = [];
+  for (let i = 0; i < days; ) {
+    const d = fromIso(addDays(start, i));
+    const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    const len = Math.min(daysInMonth - d.getDate() + 1, days - i);
+    months.push({ label: MONTH.format(d), left: i * dayWidth, width: len * dayWidth });
+    i += len;
+  }
+  const ticks = Array.from({ length: days }, (_, i) => addDays(start, i)).filter((iso, i) =>
+    zoom === "days" ? true : zoom === "weeks" ? i % 7 === 0 : false,
+  );
+
+  return (
+    <div className="sticky top-0 z-20 flex border-b border-line bg-paper text-xs text-grey">
+      <div className="sticky left-0 z-10 shrink-0 border-r border-line bg-paper" style={{ width: NAME_WIDTH }} />
+      <div className="relative" style={{ width: days * dayWidth, height: zoom === "months" ? 28 : 50 }}>
+        {months.map((m) => (
+          <div
+            key={m.left}
+            className="absolute top-0 h-7 truncate border-l border-line px-2 py-1.5 font-medium text-ink"
+            style={{ left: m.left, width: m.width }}
+          >
+            {m.label}
+          </div>
+        ))}
+        {ticks.map((iso) => {
+          const d = fromIso(iso);
+          const weekend = d.getDay() === 0 || d.getDay() === 6;
+          return (
+            <div
+              key={iso}
+              className={`absolute top-7 flex h-[22px] items-center justify-center border-l border-line ${
+                iso === today ? "font-semibold text-oxblood" : weekend ? "text-soft" : ""
+              }`}
+              style={{ left: daysBetween(start, iso) * dayWidth, width: zoom === "days" ? dayWidth : dayWidth * 7 }}
+            >
+              {zoom === "days" ? `${DOW.format(d)} ${d.getDate()}` : d.getDate()}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function GroupRows({
+  api,
+  group,
+  items,
+  column,
+  members,
+  collapsed,
+  onToggle,
+  spanStart,
+  dayWidth,
+  width,
+  onOpenItem,
+}: {
+  api: BoardApi;
+  group: Group;
+  items: Item[];
+  column: Column;
+  members: Member[];
+  collapsed: boolean;
+  onToggle: () => void;
+  spanStart: string;
+  dayWidth: number;
+  width: number;
+  onOpenItem: (id: string) => void;
+}) {
+  const color = colorVar(group.color);
+  return (
+    <div role="rowgroup" aria-label={group.title}>
+      <div className="flex border-b border-line bg-cream" style={{ height: ROW }}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          className="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-line bg-cream px-3 text-left font-medium"
+          style={{ width: NAME_WIDTH, color }}
+        >
+          {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+          <span className="truncate">{group.title}</span>
+          <span className="ml-1 text-xs font-normal text-grey">{items.length}</span>
+        </button>
+        <div style={{ width }} />
+      </div>
+      {!collapsed &&
+        items.map((item) => (
+          <Row
+            key={item.id}
+            api={api}
+            item={item}
+            column={column}
+            members={members}
+            color={group.color}
+            spanStart={spanStart}
+            dayWidth={dayWidth}
+            width={width}
+            onOpen={() => onOpenItem(item.id)}
+          />
+        ))}
+    </div>
+  );
+}
+
+type DragState = { mode: "move" | "start" | "end"; startX: number; original: Range; preview: Range; moved: boolean };
+
+function Row({
+  api,
+  item,
+  column,
+  members,
+  color,
+  spanStart,
+  dayWidth,
+  width,
+  onOpen,
+}: {
+  api: BoardApi;
+  item: Item;
+  column: Column;
+  members: Member[];
+  color: string;
+  spanStart: string;
+  dayWidth: number;
+  width: number;
+  onOpen: () => void;
+}) {
+  const saved = rangeOf(item, column);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const range = drag?.preview ?? saved;
+  const canResize = column.type === "timeline";
+  const people = assignees(item, api.columns, members);
+
+  function begin(e: React.PointerEvent, mode: DragState["mode"]) {
+    if (!saved || e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const state: DragState = { mode, startX: e.clientX, original: saved, preview: saved, moved: false };
+    setDrag(state);
+    let latest = state;
+    const onMove = (ev: PointerEvent) => {
+      const delta = Math.round((ev.clientX - state.startX) / dayWidth);
+      const o = state.original;
+      let preview: Range;
+      if (mode === "move") preview = { from: addDays(o.from, delta), to: addDays(o.to, delta) };
+      else if (mode === "start") preview = { from: addDays(o.from, Math.min(delta, daysBetween(o.from, o.to))), to: o.to };
+      else preview = { from: o.from, to: addDays(o.to, Math.max(delta, -daysBetween(o.from, o.to))) };
+      latest = { ...state, preview, moved: latest.moved || Math.abs(ev.clientX - state.startX) > 3 };
+      setDrag(latest);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      setDrag(null);
+      if (!latest.moved) {
+        onOpen();
+        return;
+      }
+      const p = latest.preview;
+      if (p.from === state.original.from && p.to === state.original.to) return;
+      void api.setValue(item.id, column.id, column.type === "date" ? p.from : p);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  // Click on an empty row to give the item dates there.
+  function place(e: React.MouseEvent<HTMLDivElement>) {
+    if (saved) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const day = addDays(spanStart, Math.floor((e.clientX - rect.left) / dayWidth));
+    void api.setValue(item.id, column.id, column.type === "date" ? day : { from: day, to: addDays(day, 2) });
+  }
+
+  const left = range ? daysBetween(spanStart, range.from) * dayWidth : 0;
+  const barWidth = range ? (daysBetween(range.from, range.to) + 1) * dayWidth : 0;
+  const labelInside = barWidth > 120;
+
+  return (
+    <div className="group/tr flex border-b border-line bg-paper hover:bg-wash/60" style={{ height: ROW }}>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="sticky left-0 z-10 flex shrink-0 items-center gap-2 border-r border-line bg-paper pl-8 pr-3 text-left text-sm group-hover/tr:bg-wash"
+        style={{ width: NAME_WIDTH, boxShadow: `inset 4px 0 0 ${colorVar(color)}` }}
+      >
+        <span className="min-w-0 flex-1 truncate">{item.name}</span>
+        <AvatarStack people={people} size={22} />
+      </button>
+      <div
+        className={`relative ${saved ? "" : "cursor-copy"}`}
+        style={{ width }}
+        onClick={place}
+        title={saved ? undefined : "Click to set dates"}
+      >
+        {range && (
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label={`${item.name}: ${formatRange(range.from, range.to)}`}
+            onPointerDown={(e) => begin(e, "move")}
+            onKeyDown={(e) => e.key === "Enter" && onOpen()}
+            className={`absolute top-1.5 flex h-7 cursor-grab items-center rounded-full text-xs font-medium ${
+              drag ? "cursor-grabbing shadow-lg ring-2 ring-ink/30" : ""
+            }`}
+            style={{ left, width: Math.max(barWidth, 8), background: colorVar(color), color: onColor(color) }}
+          >
+            {canResize && (
+              <span
+                onPointerDown={(e) => begin(e, "start")}
+                className="absolute inset-y-0 left-0 w-2 cursor-ew-resize rounded-l-full hover:bg-black/15"
+                aria-hidden
+              />
+            )}
+            {labelInside && <span className="truncate px-3">{item.name}</span>}
+            {canResize && (
+              <span
+                onPointerDown={(e) => begin(e, "end")}
+                className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-full hover:bg-black/15"
+                aria-hidden
+              />
+            )}
+            {!labelInside && (
+              <span className="pointer-events-none absolute left-full ml-2 whitespace-nowrap text-ink">
+                {item.name} <span className="font-normal text-grey">{formatRange(range.from, range.to)}</span>
+              </span>
+            )}
+          </div>
+        )}
+        {drag && range && (
+          <span
+            className="pointer-events-none absolute -top-0.5 z-20 -translate-x-1/2 rounded bg-ink px-1.5 py-0.5 text-[11px] text-paper"
+            style={{ left: left + barWidth / 2 }}
+          >
+            {formatRange(range.from, range.to)}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

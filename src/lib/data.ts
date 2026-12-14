@@ -89,7 +89,7 @@ export async function getBoard(boardId: string): Promise<BoardData | null> {
 
   const { workspaces, ...boardRow } = board;
   return {
-    board: boardRow,
+    board: boardRow as Board,
     workspace: workspaces,
     columns: (columns.data ?? []) as Column[],
     groups: groups.data ?? [],

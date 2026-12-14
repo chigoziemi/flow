@@ -1,0 +1,212 @@
+import { addDays, isIsoDate, startOfWeek, todayIso } from "@/lib/dates";
+import type { Column, ColumnType, Group, Item, Member } from "@/lib/types";
+import { asTimeline } from "./cells";
+
+/** A filter or sort can target a column, the item name, or the item's group. */
+export type FieldType = ColumnType | "name" | "group";
+
+export type Condition =
+  | "contains"
+  | "not_contains"
+  | "is"
+  | "is_not"
+  | "empty"
+  | "not_empty"
+  | "on"
+  | "before"
+  | "after"
+  | "overdue"
+  | "this_week"
+  | "today"
+  | "eq"
+  | "neq"
+  | "gt"
+  | "lt"
+  | "checked"
+  | "unchecked";
+
+/** What kind of value a condition needs. */
+export type ValueKind = "none" | "text" | "number" | "date" | "label" | "person" | "group";
+
+export type FilterRule = { id: string; field: string; cond: Condition; value?: string };
+export type SortRule = { field: string; dir: "asc" | "desc" };
+
+export type Field = { id: string; title: string; type: FieldType; column?: Column };
+
+const EMPTY: [Condition, string, ValueKind][] = [
+  ["empty", "is empty", "none"],
+  ["not_empty", "is not empty", "none"],
+];
+
+export const CONDITIONS: Record<FieldType, [Condition, string, ValueKind][]> = {
+  name: [
+    ["contains", "contains", "text"],
+    ["not_contains", "doesn't contain", "text"],
+  ],
+  text: [["contains", "contains", "text"], ["not_contains", "doesn't contain", "text"], ...EMPTY],
+  status: [["is", "is", "label"], ["is_not", "is not", "label"], ...EMPTY],
+  person: [["is", "includes", "person"], ["is_not", "doesn't include", "person"], ...EMPTY],
+  group: [
+    ["is", "is", "group"],
+    ["is_not", "is not", "group"],
+  ],
+  date: [
+    ["overdue", "is overdue", "none"],
+    ["today", "is today", "none"],
+    ["this_week", "is this week", "none"],
+    ["on", "is on", "date"],
+    ["before", "is before", "date"],
+    ["after", "is after", "date"],
+    ...EMPTY,
+  ],
+  timeline: [
+    ["today", "includes today", "none"],
+    ["this_week", "overlaps this week", "none"],
+    ["overdue", "ended before today", "none"],
+    ["before", "ends before", "date"],
+    ["after", "starts after", "date"],
+    ...EMPTY,
+  ],
+  number: [
+    ["eq", "=", "number"],
+    ["neq", "≠", "number"],
+    ["gt", ">", "number"],
+    ["lt", "<", "number"],
+    ...EMPTY,
+  ],
+  checkbox: [
+    ["checked", "is checked", "none"],
+    ["unchecked", "is not checked", "none"],
+  ],
+};
+
+export function fieldsFor(columns: Column[], itemLabel: string): Field[] {
+  return [
+    { id: "name", title: itemLabel, type: "name" },
+    { id: "group", title: "Group", type: "group" },
+    ...columns.map((c) => ({ id: c.id, title: c.title, type: c.type as FieldType, column: c })),
+  ];
+}
+
+export function valueKind(field: Field | undefined, cond: Condition): ValueKind {
+  if (!field) return "none";
+  return CONDITIONS[field.type].find(([c]) => c === cond)?.[2] ?? "none";
+}
+
+function isEmptyValue(v: unknown) {
+  return v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+}
+
+/** Is a rule complete enough to apply? Half-filled rules are ignored, not treated as "match nothing". */
+export function isActive(rule: FilterRule, fields: Field[]) {
+  const kind = valueKind(
+    fields.find((f) => f.id === rule.field),
+    rule.cond,
+  );
+  return kind === "none" || (rule.value !== undefined && rule.value !== "");
+}
+
+export function matches(item: Item, rule: FilterRule, field: Field | undefined): boolean {
+  if (!field) return true;
+  const today = todayIso();
+  const weekStart = startOfWeek(today);
+  const weekEnd = addDays(weekStart, 6);
+  const raw = field.type === "name" ? item.name : field.type === "group" ? item.group_id : item.data[field.id];
+  const v = rule.value ?? "";
+
+  if (rule.cond === "empty") return isEmptyValue(field.type === "timeline" ? asTimeline(raw) : raw);
+  if (rule.cond === "not_empty") return !isEmptyValue(field.type === "timeline" ? asTimeline(raw) : raw);
+
+  switch (field.type) {
+    case "name":
+    case "text": {
+      const has = String(raw ?? "").toLowerCase().includes(v.toLowerCase());
+      return rule.cond === "contains" ? has : !has;
+    }
+    case "status":
+    case "group":
+      return rule.cond === "is" ? raw === v : raw !== v;
+    case "person": {
+      const has = Array.isArray(raw) && raw.includes(v);
+      return rule.cond === "is" ? has : !has;
+    }
+    case "checkbox":
+      return rule.cond === "checked" ? raw === true : raw !== true;
+    case "number": {
+      if (typeof raw !== "number") return false;
+      const n = Number(v);
+      if (rule.cond === "eq") return raw === n;
+      if (rule.cond === "neq") return raw !== n;
+      if (rule.cond === "gt") return raw > n;
+      return raw < n;
+    }
+    case "date": {
+      if (!isIsoDate(raw)) return false;
+      if (rule.cond === "overdue") return raw < today;
+      if (rule.cond === "today") return raw === today;
+      if (rule.cond === "this_week") return raw >= weekStart && raw <= weekEnd;
+      if (rule.cond === "on") return raw === v;
+      if (rule.cond === "before") return raw < v;
+      return raw > v;
+    }
+    case "timeline": {
+      const r = asTimeline(raw);
+      if (!r) return false;
+      if (rule.cond === "today") return r.from <= today && r.to >= today;
+      if (rule.cond === "this_week") return r.from <= weekEnd && r.to >= weekStart;
+      if (rule.cond === "overdue") return r.to < today;
+      if (rule.cond === "before") return r.to < v;
+      return r.from > v;
+    }
+  }
+}
+
+/** Sort key for a field: [isEmpty, comparable]. Empty values always sort last. */
+function sortKey(item: Item, field: Field, members: Member[], groups: Group[]): [boolean, string | number] {
+  const raw = field.type === "name" ? item.name : field.type === "group" ? item.group_id : item.data[field.id];
+  switch (field.type) {
+    case "name":
+    case "text":
+      return [isEmptyValue(raw), String(raw ?? "").toLowerCase()];
+    case "group": {
+      const g = groups.find((x) => x.id === raw);
+      return [!g, g?.position ?? 0];
+    }
+    case "status": {
+      const i = (field.column?.settings.labels ?? []).findIndex((l) => l.id === raw);
+      return [i < 0, i];
+    }
+    case "person": {
+      const first = Array.isArray(raw) ? members.find((m) => m.id === raw[0]) : undefined;
+      return [!first, (first?.full_name || first?.email || "").toLowerCase()];
+    }
+    case "date":
+      return [!isIsoDate(raw), isIsoDate(raw) ? raw : ""];
+    case "timeline": {
+      const r = asTimeline(raw);
+      return [!r, r?.from ?? ""];
+    }
+    case "number":
+      return [typeof raw !== "number", typeof raw === "number" ? raw : 0];
+    case "checkbox":
+      return [false, raw === true ? 0 : 1];
+  }
+}
+
+export function makeComparator(sorts: SortRule[], fields: Field[], members: Member[], groups: Group[]) {
+  const active = sorts
+    .map((s) => ({ ...s, field: fields.find((f) => f.id === s.field) }))
+    .filter((s): s is SortRule & { field: Field } => Boolean(s.field));
+  if (!active.length) return null;
+  return (a: Item, b: Item) => {
+    for (const s of active) {
+      const [ea, ka] = sortKey(a, s.field, members, groups);
+      const [eb, kb] = sortKey(b, s.field, members, groups);
+      if (ea !== eb) return ea ? 1 : -1; // empties last, whatever the direction
+      if (ka === kb) continue;
+      const cmp = typeof ka === "number" && typeof kb === "number" ? ka - kb : String(ka).localeCompare(String(kb));
+      return s.dir === "asc" ? cmp : -cmp;
+    }
+    return a.position - b.position;
+  };
+}

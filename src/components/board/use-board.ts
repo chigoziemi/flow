@@ -104,11 +104,15 @@ export function useBoard(initial: BoardData) {
   }, [state.groups, state.items]);
 
   // ---------- Board ----------
-  const updateBoard = (patch: Partial<Pick<Board, "name" | "description" | "item_label">>) =>
+  const updateBoard = (patch: Partial<Pick<Board, "name" | "description" | "item_label" | "view_settings">>) =>
     mutate(
       (s) => ({ ...s, board: { ...s.board, ...patch } }),
       async () => {
-        const res = await supabase.from("boards").update(patch).eq("id", boardId);
+        const { view_settings, ...rest } = patch;
+        const res = await supabase
+          .from("boards")
+          .update(view_settings ? { ...rest, view_settings: view_settings as JsonValue } : rest)
+          .eq("id", boardId);
         if (!res.error && patch.name) router.refresh(); // sidebar shows the name
         return res;
       },
@@ -167,7 +171,7 @@ export function useBoard(initial: BoardData) {
   };
 
   // ---------- Items ----------
-  const addItem = (groupId: string, name: string, where: "top" | "bottom" = "bottom") => {
+  const addItem = (groupId: string, name: string, where: "top" | "bottom" = "bottom", data: ItemData = {}) => {
     const list = itemsByGroup.get(groupId) ?? [];
     const item: Item = {
       id: crypto.randomUUID(),
@@ -178,7 +182,7 @@ export function useBoard(initial: BoardData) {
         where === "top"
           ? positionBetween(undefined, list[0]?.position)
           : positionBetween(list.at(-1)?.position, undefined),
-      data: {},
+      data,
       created_by: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),

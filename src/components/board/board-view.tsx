@@ -13,22 +13,49 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { ChevronDown, CircleUserRound, Copy, FolderInput, MoreHorizontal, Plus, Search, Table2, Trash2, UserPlus, X } from "lucide-react";
+import {
+  CalendarDays,
+  ChartGantt,
+  ChevronDown,
+  CircleUserRound,
+  Copy,
+  FolderInput,
+  MoreHorizontal,
+  Plus,
+  Search,
+  SquareKanban,
+  Table2,
+  Trash2,
+  UserPlus,
+  X,
+} from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteBoard } from "@/app/(app)/actions";
 import { colorVar } from "@/lib/colors";
 import type { BoardData } from "@/lib/data";
 import { positionBetween } from "@/lib/position";
-import type { Item, Member, Role } from "@/lib/types";
+import type { Item, Member, Role, ViewKind } from "@/lib/types";
 import { MembersDialog } from "../members-dialog";
 import { Avatar } from "../ui/avatar";
 import { EditableText } from "../ui/editable-text";
 import { MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
+import { CalendarView } from "./calendar-view";
+import { FilterButton, SortButton } from "./filter-controls";
+import { fieldsFor, isActive, makeComparator, matches, type FilterRule, type SortRule } from "./filters";
 import { DragPreview, GroupSection } from "./group-section";
+import { KanbanView } from "./kanban-view";
+import { TimelineView } from "./timeline-view";
 import { ItemPanel } from "./item-panel";
 import { useBoard } from "./use-board";
+
+const VIEWS: { id: ViewKind; label: string; icon: typeof Table2 }[] = [
+  { id: "table", label: "Main table", icon: Table2 },
+  { id: "kanban", label: "Kanban", icon: SquareKanban },
+  { id: "calendar", label: "Calendar", icon: CalendarDays },
+  { id: "timeline", label: "Timeline", icon: ChartGantt },
+];
 
 export function BoardView({ initial }: { initial: BoardData }) {
   const api = useBoard(initial);
@@ -38,6 +65,8 @@ export function BoardView({ initial }: { initial: BoardData }) {
 
   const [query, setQuery] = useState("");
   const [person, setPerson] = useState<string | null>(null);
+  const [rules, setRules] = useState<FilterRule[]>([]);
+  const [sorts, setSorts] = useState<SortRule[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [newGroupId, setNewGroupId] = useState<string | null>(null);
 
@@ -45,39 +74,56 @@ export function BoardView({ initial }: { initial: BoardData }) {
     document.title = `${board.name} · Flow`;
   }, [board.name]);
 
-  // The open item lives in the URL (?item=...), so notifications can link straight to it.
+  // The view (?view=) and the open item (?item=) live in the URL, so they can be linked to.
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const view = (VIEWS.some((v) => v.id === searchParams.get("view")) ? searchParams.get("view") : "table") as ViewKind;
   const openItemId = searchParams.get("item");
   const openItem = openItemId ? items.find((i) => i.id === openItemId) : undefined;
-  const openItemPanel = useCallback(
-    (id: string | null) => router.replace(id ? `${pathname}?item=${id}` : pathname, { scroll: false }),
+  const setParam = useCallback(
+    (key: "view" | "item", value: string | null) => {
+      const params = new URLSearchParams(window.location.search);
+      if (value) params.set(key, value);
+      else params.delete(key);
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
     [router, pathname],
   );
+  const openItemPanel = useCallback((id: string | null) => setParam("item", id), [setParam]);
   const closeItemPanel = useCallback(() => openItemPanel(null), [openItemPanel]);
+  const setView = useCallback((v: ViewKind) => setParam("view", v === "table" ? null : v), [setParam]);
 
-  // ---------- Filtering ----------
-  const filtering = query.trim() !== "" || person !== null;
+  // ---------- Search, filters and sort ----------
+  const fields = useMemo(() => fieldsFor(columns, board.item_label), [columns, board.item_label]);
+  const activeRules = useMemo(() => rules.filter((r) => isActive(r, fields)), [rules, fields]);
+  const filtering = query.trim() !== "" || person !== null || activeRules.length > 0;
+  const comparator = useMemo(() => makeComparator(sorts, fields, members, groups), [sorts, fields, members, groups]);
   const visibleByGroup = useMemo(() => {
-    if (!filtering) return itemsByGroup;
+    if (!filtering && !comparator) return itemsByGroup;
     const q = query.trim().toLowerCase();
     const personCols = columns.filter((c) => c.type === "person").map((c) => c.id);
     const textCols = columns.filter((c) => c.type === "text").map((c) => c.id);
     const match = (it: Item) => {
       if (person && !personCols.some((id) => Array.isArray(it.data[id]) && (it.data[id] as string[]).includes(person)))
         return false;
+      if (!activeRules.every((r) => matches(it, r, fields.find((f) => f.id === r.field)))) return false;
       if (!q) return true;
       if (it.name.toLowerCase().includes(q)) return true;
       return textCols.some((id) => String(it.data[id] ?? "").toLowerCase().includes(q));
     };
     const map = new Map<string, Item[]>();
-    for (const [gid, list] of itemsByGroup) map.set(gid, list.filter(match));
+    for (const [gid, list] of itemsByGroup) {
+      const kept = filtering ? list.filter(match) : [...list];
+      map.set(gid, comparator ? kept.sort(comparator) : kept);
+    }
     return map;
-  }, [filtering, itemsByGroup, query, person, columns]);
+  }, [filtering, comparator, itemsByGroup, query, person, activeRules, fields, columns]);
 
   const visibleGroups = filtering ? groups.filter((g) => (visibleByGroup.get(g.id)?.length ?? 0) > 0) : groups;
-  const matchCount = filtering ? [...visibleByGroup.values()].reduce((n, l) => n + l.length, 0) : items.length;
+  const visibleItems = useMemo(() => groups.flatMap((g) => visibleByGroup.get(g.id) ?? []), [groups, visibleByGroup]);
+  const matchCount = filtering ? visibleItems.length : items.length;
 
   // ---------- Selection ----------
   const toggle = (id: string) =>
@@ -194,6 +240,8 @@ export function BoardView({ initial }: { initial: BoardData }) {
         boardId={board.id}
         onRename={(name) => api.updateBoard({ name })}
         onDescribe={(description) => api.updateBoard({ description: description || null })}
+        view={view}
+        onView={setView}
         workspace={initial.workspace}
         me={initial.me}
         myRole={initial.myRole}
@@ -218,6 +266,8 @@ export function BoardView({ initial }: { initial: BoardData }) {
           )}
         </label>
         <PersonFilter members={members} value={person} onChange={setPerson} />
+        <FilterButton fields={fields} rules={rules} onChange={setRules} members={members} groups={groups} />
+        <SortButton fields={fields} sorts={sorts} onChange={setSorts} />
         {filtering && (
           <span className="text-sm text-grey">
             {matchCount} {matchCount === 1 ? "result" : "results"}
@@ -228,6 +278,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
               onClick={() => {
                 setQuery("");
                 setPerson(null);
+                setRules([]);
               }}
             >
               Clear filters
@@ -236,60 +287,77 @@ export function BoardView({ initial }: { initial: BoardData }) {
         )}
       </div>
 
-      {/* Table */}
-      <div className="scroll-quiet min-h-0 flex-1 overflow-auto px-8 pb-28 pt-6">
-        <DndContext
-          id={`board-${board.id}`} // fixed id: the generated one differs between server and client
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={onDragStart}
-          onDragOver={onDragOver}
-          onDragEnd={onDragEnd}
-          onDragCancel={onDragCancel}
-        >
-          {visibleGroups.map((g, i) => (
-            <GroupSection
-              key={g.id}
-              api={api}
-              group={g}
-              items={visibleByGroup.get(g.id) ?? []}
-              members={members}
-              selected={liveSelected}
-              onToggle={toggle}
-              onToggleMany={toggleMany}
-              dragDisabled={filtering}
-              isFirst={i === 0}
-              isLast={i === visibleGroups.length - 1}
-              newGroupId={newGroupId}
-              onOpenItem={openItemPanel}
-            />
-          ))}
-          <DragOverlay dropAnimation={null}>
-            {activeItem ? (
-              <DragPreview
-                item={activeItem}
-                color={colorVar(groups.find((g) => g.id === activeItem.group_id)?.color)}
-              />
-            ) : null}
-          </DragOverlay>
-        </DndContext>
-
-        {filtering && visibleGroups.length === 0 && (
-          <p className="py-16 text-center text-grey">Nothing on this board matches your filters.</p>
-        )}
-
-        {!filtering && (
-          <button
-            type="button"
-            onClick={() => newGroup(false)}
-            className="sticky left-0 flex items-center gap-2 rounded-md border border-line bg-paper px-3 py-1.5 text-sm hover:bg-wash"
+      {/* Views */}
+      {view === "kanban" && (
+        <div className="min-h-0 flex-1">
+          <KanbanView api={api} items={visibleItems} members={members} onOpenItem={openItemPanel} />
+        </div>
+      )}
+      {view === "calendar" && (
+        <div className="min-h-0 flex-1 overflow-auto">
+          <CalendarView api={api} items={visibleItems} members={members} onOpenItem={openItemPanel} />
+        </div>
+      )}
+      {view === "timeline" && (
+        <div className="min-h-0 flex-1">
+          <TimelineView api={api} items={visibleItems} members={members} onOpenItem={openItemPanel} />
+        </div>
+      )}
+      {view === "table" && (
+        <div className="scroll-quiet min-h-0 flex-1 overflow-auto px-8 pb-28 pt-6">
+          <DndContext
+            id={`board-${board.id}`} // fixed id: the generated one differs between server and client
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={onDragStart}
+            onDragOver={onDragOver}
+            onDragEnd={onDragEnd}
+            onDragCancel={onDragCancel}
           >
-            <Plus size={15} /> Add new group
-          </button>
-        )}
-      </div>
+            {visibleGroups.map((g, i) => (
+              <GroupSection
+                key={g.id}
+                api={api}
+                group={g}
+                items={visibleByGroup.get(g.id) ?? []}
+                members={members}
+                selected={liveSelected}
+                onToggle={toggle}
+                onToggleMany={toggleMany}
+                dragDisabled={filtering || comparator !== null}
+                isFirst={i === 0}
+                isLast={i === visibleGroups.length - 1}
+                newGroupId={newGroupId}
+                onOpenItem={openItemPanel}
+              />
+            ))}
+            <DragOverlay dropAnimation={null}>
+              {activeItem ? (
+                <DragPreview
+                  item={activeItem}
+                  color={colorVar(groups.find((g) => g.id === activeItem.group_id)?.color)}
+                />
+              ) : null}
+            </DragOverlay>
+          </DndContext>
 
-      {liveSelected.size > 0 && (
+          {filtering && visibleGroups.length === 0 && (
+            <p className="py-16 text-center text-grey">Nothing on this board matches your filters.</p>
+          )}
+
+          {!filtering && (
+            <button
+              type="button"
+              onClick={() => newGroup(false)}
+              className="sticky left-0 flex items-center gap-2 rounded-md border border-line bg-paper px-3 py-1.5 text-sm hover:bg-wash"
+            >
+              <Plus size={15} /> Add new group
+            </button>
+          )}
+        </div>
+      )}
+
+      {view === "table" && liveSelected.size > 0 && (
         <SelectionBar
           count={liveSelected.size}
           groups={groups}
@@ -331,6 +399,8 @@ function BoardHeader({
   boardId,
   onRename,
   onDescribe,
+  view,
+  onView,
   workspace,
   me,
   myRole,
@@ -342,6 +412,8 @@ function BoardHeader({
   boardId: string;
   onRename: (name: string) => void;
   onDescribe: (d: string) => void;
+  view: ViewKind;
+  onView: (v: ViewKind) => void;
   workspace: { id: string; name: string };
   me: Member;
   myRole: Role;
@@ -424,13 +496,18 @@ function BoardHeader({
       </div>
 
       <nav className="mt-4 flex gap-1 text-sm" aria-label="Board views">
-        <span className="flex items-center gap-1.5 border-b-2 border-ink px-2 pb-2 font-medium">
-          <Table2 size={15} /> Main table
-        </span>
-        {["Kanban", "Calendar", "Timeline"].map((v) => (
-          <span key={v} title="Coming soon" className="cursor-not-allowed px-2 pb-2 text-soft">
-            {v}
-          </span>
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            onClick={() => onView(v.id)}
+            aria-current={view === v.id ? "page" : undefined}
+            className={`flex items-center gap-1.5 border-b-2 px-2 pb-2 ${
+              view === v.id ? "border-ink font-medium" : "border-transparent text-grey hover:text-ink"
+            }`}
+          >
+            <v.icon size={15} /> {v.label}
+          </button>
         ))}
       </nav>
     </header>
