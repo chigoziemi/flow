@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   GripVertical,
+  MessageCircle,
   MoreHorizontal,
   Palette,
   Pencil,
@@ -45,6 +46,7 @@ type Props = {
   isFirst: boolean;
   isLast: boolean;
   newGroupId: string | null;
+  onOpenItem: (id: string) => void;
 };
 
 export function GroupSection(props: Props) {
@@ -425,9 +427,11 @@ function ItemRow({
   selected,
   onToggle,
   dragDisabled,
+  onOpenItem,
   template,
   color,
 }: Props & { item: Item; template: string; color: string }) {
+  const updates = api.updateCounts.get(item.id) ?? 0;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     data: { type: "item", groupId: item.group_id },
@@ -465,9 +469,25 @@ function ItemRow({
         <EditableText
           value={item.name}
           onSave={(name) => api.renameItem(item.id, name)}
-          className="flex-1"
+          className="min-w-0 flex-1"
           inputClassName="mr-2 flex-1"
         />
+        <button
+          type="button"
+          onClick={() => onOpenItem(item.id)}
+          aria-label={updates ? `Open ${item.name}: ${updates} updates` : `Open ${item.name} and add an update`}
+          title={updates ? `${updates} ${updates === 1 ? "update" : "updates"}` : "Add an update"}
+          className={`relative mr-2 flex h-7 w-8 shrink-0 items-center justify-center rounded-md hover:bg-wash ${
+            updates ? "text-link" : "text-soft opacity-0 group-hover/row:opacity-100 focus:opacity-100"
+          }`}
+        >
+          <MessageCircle size={18} strokeWidth={1.75} />
+          {updates > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-link px-1 text-center text-[10px] font-semibold leading-4 text-paper">
+              {updates > 99 ? "99+" : updates}
+            </span>
+          )}
+        </button>
       </div>
       {api.columns.map((c) => (
         <div key={c.id} role="cell" className={`h-9 border-b border-r border-line ${bg}`}>

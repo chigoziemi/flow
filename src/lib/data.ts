@@ -1,10 +1,15 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "./supabase/server";
-import type { Board, Column, Group, Item, Member, Profile, Workspace } from "./types";
+import type { Board, Column, Group, Item, Member, Profile, Role, Workspace } from "./types";
 import { byPosition } from "./position";
 
-export type WorkspaceWithBoards = Workspace & { boards: Pick<Board, "id" | "name" | "position">[] };
+export type WorkspaceWithBoards = Workspace & {
+  boards: Pick<Board, "id" | "name" | "position">[];
+  /** The signed-in person's role here. */
+  role: Role;
+  memberCount: number;
+};
 
 /** Everything the app shell needs. Cached per request so layout and pages share one fetch. */
 export const getShell = cache(async () => {
@@ -20,16 +25,20 @@ export const getShell = cache(async () => {
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase
       .from("workspaces")
-      .select("*, boards(id, name, position)")
+      .select("*, boards(id, name, position), workspace_members(user_id, role)")
       .order("created_at"),
   ]);
 
   return {
     profile: profile as Profile,
-    workspaces: (workspaces ?? []).map((w) => ({
-      ...w,
-      boards: [...w.boards].sort(byPosition),
-    })) as WorkspaceWithBoards[],
+    workspaces: (workspaces ?? [])
+      .map(({ workspace_members: members, ...w }) => ({
+        ...w,
+        boards: [...w.boards].sort(byPosition),
+        role: members.find((m) => m.user_id === userId)?.role,
+        memberCount: members.length,
+      }))
+      .filter((w): w is WorkspaceWithBoards => Boolean(w.role)),
   };
 });
 
@@ -40,6 +49,11 @@ export type BoardData = {
   groups: Group[];
   items: Item[];
   members: Member[];
+  /** The signed-in person, and their role in this board's workspace. */
+  me: Member;
+  myRole: Role;
+  /** Every update on the board as [update id, item id], for the row counters. */
+  updateIndex: [string, string][];
 };
 
 export async function getBoard(boardId: string): Promise<BoardData | null> {
@@ -51,11 +65,14 @@ export async function getBoard(boardId: string): Promise<BoardData | null> {
     .maybeSingle();
   if (!board) return null;
 
-  const [columns, groups, items, memberRows] = await Promise.all([
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  const [columns, groups, items, memberRows, updates] = await Promise.all([
     supabase.from("board_columns").select("*").eq("board_id", boardId).order("position"),
     supabase.from("groups").select("*").eq("board_id", boardId).order("position"),
     supabase.from("items").select("*").eq("board_id", boardId).order("position"),
-    supabase.from("workspace_members").select("user_id").eq("workspace_id", board.workspace_id),
+    supabase.from("workspace_members").select("user_id, role").eq("workspace_id", board.workspace_id),
+    supabase.from("item_updates").select("id, item_id").eq("board_id", boardId),
   ]);
 
   const memberIds = (memberRows.data ?? []).map((m) => m.user_id);
@@ -66,6 +83,10 @@ export async function getBoard(boardId: string): Promise<BoardData | null> {
         .in("id", memberIds)
     : { data: [] };
 
+  const me = (members ?? []).find((m) => m.id === userId);
+  const myRole = memberRows.data?.find((m) => m.user_id === userId)?.role;
+  if (!me || !myRole) return null;
+
   const { workspaces, ...boardRow } = board;
   return {
     board: boardRow,
@@ -74,5 +95,8 @@ export async function getBoard(boardId: string): Promise<BoardData | null> {
     groups: groups.data ?? [],
     items: (items.data ?? []) as Item[],
     members: members ?? [],
+    me,
+    myRole,
+    updateIndex: (updates.data ?? []).map((u) => [u.id, u.item_id] as [string, string]),
   };
 }

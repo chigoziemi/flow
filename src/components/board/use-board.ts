@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { nextColor } from "@/lib/colors";
 import type { BoardData } from "@/lib/data";
 import { byPosition, positionBetween } from "@/lib/position";
@@ -15,6 +15,7 @@ import {
   type Group,
   type Item,
   type ItemData,
+  type Member,
 } from "@/lib/types";
 import { useToast } from "../ui/toast";
 
@@ -55,6 +56,25 @@ export function useBoard(initial: BoardData) {
   const toast = useToast();
   const router = useRouter();
   const supabase = createClient();
+
+  // update id -> item id, for the speech-bubble counters on each row
+  const [updateIndex, setUpdateIndex] = useState(() => new Map(initial.updateIndex));
+  const updateCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const itemId of updateIndex.values()) counts.set(itemId, (counts.get(itemId) ?? 0) + 1);
+    return counts;
+  }, [updateIndex]);
+  const trackUpdate = useCallback((id: string, itemId: string | null) => {
+    setUpdateIndex((m) => {
+      if (itemId ? m.get(id) === itemId : !m.has(id)) return m;
+      const next = new Map(m);
+      if (itemId) next.set(id, itemId);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
+  const viewers = useLiveBoard(initial.board.id, initial.me, setState, trackUpdate);
 
   const mutate = useCallback(
     async (update: (s: State) => State, request: () => PgResult | Promise<unknown>) => {
@@ -354,6 +374,9 @@ export function useBoard(initial: BoardData) {
   return {
     ...state,
     itemsByGroup,
+    updateCounts,
+    trackUpdate,
+    viewers,
     updateBoard,
     addGroup,
     updateGroup,
@@ -377,3 +400,90 @@ export function useBoard(initial: BoardData) {
 }
 
 export type BoardApi = ReturnType<typeof useBoard>;
+
+// ---------------- Realtime ----------------
+
+type Row = Record<string, unknown> & { id: string };
+
+function upsert<T extends { id: string }>(list: T[], row: T, sort?: (a: T, b: T) => number) {
+  const i = list.findIndex((x) => x.id === row.id);
+  const next = i >= 0 ? list.map((x) => (x.id === row.id ? row : x)) : [...list, row];
+  return sort ? next.sort(sort) : next;
+}
+
+/**
+ * Keeps the board in step with everyone else's edits (Supabase Realtime, which
+ * applies the same RLS as normal reads) and reports who else has it open.
+ * Our own writes echo back too; applying them again is harmless.
+ */
+function useLiveBoard(
+  boardId: string,
+  me: Member,
+  setState: React.Dispatch<React.SetStateAction<State>>,
+  trackUpdate: (id: string, itemId: string | null) => void,
+) {
+  const [viewers, setViewers] = useState<Member[]>([]);
+
+  useEffect(() => {
+    const supabase = createClient();
+    const byBoard = `board_id=eq.${boardId}`;
+    const channel = supabase.channel(`board:${boardId}`, { config: { presence: { key: me.id } } });
+
+    const onRow = <K extends "items" | "groups" | "columns">(key: K, sort?: (a: Row, b: Row) => number) =>
+      (payload: { new: Row }) =>
+        setState((s) => ({ ...s, [key]: upsert(s[key] as unknown as Row[], payload.new, sort) }));
+    const onDelete = (key: "items" | "groups" | "columns") => (payload: { old: Partial<Row> }) => {
+      const id = payload.old.id;
+      if (!id) return;
+      setState((s) => {
+        const list = s[key] as unknown as Row[];
+        if (!list.some((x) => x.id === id)) return s;
+        return { ...s, [key]: list.filter((x) => x.id !== id) };
+      });
+    };
+
+    for (const [table, key, sort] of [
+      ["items", "items", undefined],
+      ["groups", "groups", byPosition],
+      ["board_columns", "columns", byPosition],
+    ] as const) {
+      channel
+        .on("postgres_changes", { event: "INSERT", schema: "public", table, filter: byBoard }, onRow(key, sort as never))
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table, filter: byBoard }, onRow(key, sort as never))
+        // Deletes can't be filtered by column; they only carry the id, so unknown ids are ignored.
+        .on("postgres_changes", { event: "DELETE", schema: "public", table }, onDelete(key));
+    }
+
+    channel
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "boards", filter: `id=eq.${boardId}` }, (p) =>
+        setState((s) => ({ ...s, board: { ...s.board, ...(p.new as Partial<Board>) } })),
+      )
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "item_updates", filter: byBoard }, (p) =>
+        trackUpdate(p.new.id as string, p.new.item_id as string),
+      )
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "item_updates" }, (p) => {
+        if (p.old.id) trackUpdate(p.old.id as string, null);
+      })
+      .on("presence", { event: "sync" }, () => {
+        const seen = new Map<string, Member>();
+        for (const metas of Object.values(channel.presenceState<Member>())) {
+          for (const m of metas) if (m.id !== me.id) seen.set(m.id, m);
+        }
+        setViewers([...seen.values()]);
+      });
+
+    void supabase.realtime.setAuth().then(() =>
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          void channel.track({ id: me.id, full_name: me.full_name, email: me.email, avatar_color: me.avatar_color });
+        }
+      }),
+    );
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [boardId, me, setState, trackUpdate]);
+
+  return viewers;
+}

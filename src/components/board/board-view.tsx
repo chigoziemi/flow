@@ -13,18 +13,21 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { ChevronDown, CircleUserRound, Copy, FolderInput, MoreHorizontal, Plus, Search, Table2, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ChevronDown, CircleUserRound, Copy, FolderInput, MoreHorizontal, Plus, Search, Table2, Trash2, UserPlus, X } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteBoard } from "@/app/(app)/actions";
 import { colorVar } from "@/lib/colors";
 import type { BoardData } from "@/lib/data";
 import { positionBetween } from "@/lib/position";
-import type { Item } from "@/lib/types";
+import type { Item, Member, Role } from "@/lib/types";
+import { MembersDialog } from "../members-dialog";
 import { Avatar } from "../ui/avatar";
 import { EditableText } from "../ui/editable-text";
 import { MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { DragPreview, GroupSection } from "./group-section";
+import { ItemPanel } from "./item-panel";
 import { useBoard } from "./use-board";
 
 export function BoardView({ initial }: { initial: BoardData }) {
@@ -41,6 +44,18 @@ export function BoardView({ initial }: { initial: BoardData }) {
   useEffect(() => {
     document.title = `${board.name} · Flow`;
   }, [board.name]);
+
+  // The open item lives in the URL (?item=...), so notifications can link straight to it.
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const openItemId = searchParams.get("item");
+  const openItem = openItemId ? items.find((i) => i.id === openItemId) : undefined;
+  const openItemPanel = useCallback(
+    (id: string | null) => router.replace(id ? `${pathname}?item=${id}` : pathname, { scroll: false }),
+    [router, pathname],
+  );
+  const closeItemPanel = useCallback(() => openItemPanel(null), [openItemPanel]);
 
   // ---------- Filtering ----------
   const filtering = query.trim() !== "" || person !== null;
@@ -179,6 +194,10 @@ export function BoardView({ initial }: { initial: BoardData }) {
         boardId={board.id}
         onRename={(name) => api.updateBoard({ name })}
         onDescribe={(description) => api.updateBoard({ description: description || null })}
+        workspace={initial.workspace}
+        me={initial.me}
+        myRole={initial.myRole}
+        viewers={api.viewers}
       />
 
       {/* Toolbar */}
@@ -241,6 +260,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
               isFirst={i === 0}
               isLast={i === visibleGroups.length - 1}
               newGroupId={newGroupId}
+              onOpenItem={openItemPanel}
             />
           ))}
           <DragOverlay dropAnimation={null}>
@@ -284,6 +304,19 @@ export function BoardView({ initial }: { initial: BoardData }) {
           onDelete={deleteSelected}
         />
       )}
+
+      {openItem && (
+        <ItemPanel
+          key={openItem.id}
+          api={api}
+          item={openItem}
+          groupColor={groups.find((g) => g.id === openItem.group_id)?.color}
+          members={members}
+          me={initial.me}
+          myRole={initial.myRole}
+          onClose={closeItemPanel}
+        />
+      )}
     </div>
   );
 }
@@ -297,6 +330,10 @@ function BoardHeader({
   boardId,
   onRename,
   onDescribe,
+  workspace,
+  me,
+  myRole,
+  viewers,
 }: {
   name: string;
   description: string | null;
@@ -304,14 +341,40 @@ function BoardHeader({
   boardId: string;
   onRename: (name: string) => void;
   onDescribe: (d: string) => void;
+  workspace: { id: string; name: string };
+  me: Member;
+  myRole: Role;
+  viewers: Member[];
 }) {
   const [menu, setMenu] = useState(false);
+  const [members, setMembers] = useState(false);
   const [pending, startTransition] = useTransition();
   const anchor = useRef<HTMLButtonElement>(null);
   const toast = useToast();
 
   return (
-    <header className="bg-paper px-8 pt-5">
+    <header className="relative bg-paper px-8 pt-5">
+      <div className="absolute right-8 top-5 flex items-center gap-3">
+        {viewers.length > 0 && (
+          <div className="flex items-center" aria-label={`Also viewing: ${viewers.map((v) => v.full_name || v.email).join(", ")}`}>
+            {viewers.slice(0, 4).map((v, i) => (
+              <span key={v.id} className={i ? "-ml-2" : ""}>
+                <Avatar member={v} size={28} />
+              </span>
+            ))}
+            {viewers.length > 4 && <span className="ml-1.5 text-xs text-grey">+{viewers.length - 4}</span>}
+            <span className="ml-2 text-xs text-grey">viewing now</span>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setMembers(true)}
+          className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-wash"
+        >
+          <UserPlus size={15} /> {myRole === "member" ? "Members" : "Invite"}
+        </button>
+      </div>
+      {members && <MembersDialog workspace={workspace} myRole={myRole} meId={me.id} onClose={() => setMembers(false)} />}
       <p className="text-sm text-grey">{workspaceName}</p>
       <div className="-ml-1.5 mt-0.5 flex items-center gap-2">
         <EditableText

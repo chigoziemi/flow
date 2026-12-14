@@ -188,6 +188,133 @@ export type Database = {
           },
         ]
       }
+      item_updates: {
+        Row: {
+          author_id: string
+          board_id: string
+          body: string
+          created_at: string
+          edited_at: string | null
+          id: string
+          item_id: string
+        }
+        Insert: {
+          author_id?: string
+          board_id: string
+          body: string
+          created_at?: string
+          edited_at?: string | null
+          id?: string
+          item_id: string
+        }
+        Update: {
+          author_id?: string
+          board_id?: string
+          body?: string
+          created_at?: string
+          edited_at?: string | null
+          id?: string
+          item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "item_updates_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "item_updates_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "item_updates_item_id_board_id_fkey"
+            columns: ["item_id", "board_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["id", "board_id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          board_id: string | null
+          created_at: string
+          id: string
+          item_id: string | null
+          kind: string
+          read_at: string | null
+          update_id: string | null
+          user_id: string
+          workspace_id: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          board_id?: string | null
+          created_at?: string
+          id?: string
+          item_id?: string | null
+          kind: string
+          read_at?: string | null
+          update_id?: string | null
+          user_id: string
+          workspace_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          board_id?: string | null
+          created_at?: string
+          id?: string
+          item_id?: string | null
+          kind?: string
+          read_at?: string | null
+          update_id?: string | null
+          user_id?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_update_id_fkey"
+            columns: ["update_id"]
+            isOneToOne: false
+            referencedRelation: "item_updates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_color: string
@@ -278,6 +405,7 @@ export type Database = {
         Args: { p_column_id: string }
         Returns: undefined
       }
+      find_user_id_by_email: { Args: { p_email: string }; Returns: string }
       ensure_default_workspace: {
         Args: Record<PropertyKey, never>
         Returns: string

@@ -30,6 +30,12 @@ export type Item = Omit<Row<"items">, "data"> & { data: ItemData };
 
 export type Member = Pick<Profile, "id" | "full_name" | "email" | "avatar_color">;
 
+export type Role = Database["public"]["Enums"]["workspace_role"];
+
+export type ItemUpdate = Row<"item_updates"> & { author: Member | null };
+
+export type NotificationKind = "mention" | "assigned" | "invited";
+
 export const COLUMN_TYPES: { type: ColumnType; label: string; hint: string }[] = [
   { type: "status", label: "Status", hint: "Track progress with coloured labels" },
   { type: "person", label: "People", hint: "Assign owners" },

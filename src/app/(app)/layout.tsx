@@ -41,5 +41,5 @@ async function TopBarLoader() {
 async function SidebarLoader() {
   const shell = await getShell();
   if (!shell) return null;
-  return <Sidebar workspaces={shell.workspaces} />;
+  return <Sidebar workspaces={shell.workspaces} meId={shell.profile.id} />;
 }

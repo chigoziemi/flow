@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Logo } from "./logo";
+import { NotificationBell } from "./notifications";
 import { Avatar } from "./ui/avatar";
 import { Popover } from "./ui/popover";
 import type { Profile } from "@/lib/types";
@@ -17,15 +18,18 @@ export function TopBar({ profile }: { profile: Profile }) {
       <Link href="/home" className="rounded no-underline" aria-label="Flow home">
         <Logo />
       </Link>
-      <button
-        ref={anchor}
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-label="Account menu"
-        className="rounded-full"
-      >
-        <Avatar member={profile} size={30} />
-      </button>
+      <div className="flex items-center gap-3">
+        <NotificationBell userId={profile.id} />
+        <button
+          ref={anchor}
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label="Account menu"
+          className="rounded-full"
+        >
+          <Avatar member={profile} size={30} />
+        </button>
+      </div>
       <Popover anchorRef={anchor} open={open} onClose={() => setOpen(false)} align="end" className="w-64 p-1.5">
         <div className="border-b border-line px-2.5 pb-2.5 pt-1.5">
           <p className="font-medium">{profile.full_name}</p>

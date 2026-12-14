@@ -11,12 +11,17 @@ import { createClient } from "@/lib/supabase/server";
  */
 export async function setNewPassword(_prev: { error: string } | null, form: FormData) {
   const password = String(form.get("password") ?? "");
+  const fullName = String(form.get("full_name") ?? "").trim().slice(0, 120);
   if (!password) return { error: "Enter a new password." };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.updateUser({ password });
   if (error || !data.user?.email) {
     return { error: friendlyAuthError(error?.message ?? "Something went wrong. Try again.") };
+  }
+
+  if (fullName) {
+    await supabase.from("profiles").update({ full_name: fullName }).eq("id", data.user.id);
   }
 
   const signIn = await supabase.auth.signInWithPassword({ email: data.user.email, password });

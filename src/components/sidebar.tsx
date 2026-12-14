@@ -12,6 +12,7 @@ import {
   Search,
   Trash2,
   Pencil,
+  UserPlus,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -19,11 +20,12 @@ import { useRef, useState, useTransition } from "react";
 import { createBoard, createWorkspace, deleteWorkspace, renameWorkspace } from "@/app/(app)/actions";
 import { colorVar } from "@/lib/colors";
 import type { WorkspaceWithBoards } from "@/lib/data";
+import { MembersDialog } from "./members-dialog";
 import { EditableText } from "./ui/editable-text";
 import { MenuItem, Popover } from "./ui/popover";
 import { useToast } from "./ui/toast";
 
-export function Sidebar({ workspaces }: { workspaces: WorkspaceWithBoards[] }) {
+export function Sidebar({ workspaces, meId }: { workspaces: WorkspaceWithBoards[]; meId: string }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
@@ -89,7 +91,8 @@ export function Sidebar({ workspaces }: { workspaces: WorkspaceWithBoards[] }) {
             workspace={ws}
             query={q}
             pathname={pathname}
-            canDelete={workspaces.length > 1}
+            canDelete={workspaces.length > 1 && ws.role === "owner"}
+            meId={meId}
           />
         ))}
 
@@ -131,13 +134,17 @@ function WorkspaceSection({
   query,
   pathname,
   canDelete,
+  meId,
 }: {
   workspace: WorkspaceWithBoards;
   query: string;
   pathname: string;
   canDelete: boolean;
+  meId: string;
 }) {
   const [open, setOpen] = useState(true);
+  const [members, setMembers] = useState(false);
+  const canManage = workspace.role !== "member";
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -210,16 +217,28 @@ function WorkspaceSection({
         >
           <Plus size={16} />
         </button>
-        <Popover anchorRef={menuAnchor} open={menuOpen} onClose={() => setMenuOpen(false)} className="w-48 p-1.5">
+        <Popover anchorRef={menuAnchor} open={menuOpen} onClose={() => setMenuOpen(false)} className="w-52 p-1.5">
           <MenuItem
-            icon={<Pencil size={14} />}
+            icon={<UserPlus size={14} />}
             onClick={() => {
               setMenuOpen(false);
-              setRenaming(true);
+              setMembers(true);
             }}
           >
-            Rename workspace
+            {canManage ? "Invite members" : "Members"}
+            <span className="ml-auto text-xs text-grey">{workspace.memberCount}</span>
           </MenuItem>
+          {canManage && (
+            <MenuItem
+              icon={<Pencil size={14} />}
+              onClick={() => {
+                setMenuOpen(false);
+                setRenaming(true);
+              }}
+            >
+              Rename workspace
+            </MenuItem>
+          )}
           {canDelete && (
             <MenuItem
               danger
@@ -238,6 +257,10 @@ function WorkspaceSection({
           )}
         </Popover>
       </div>
+
+      {members && (
+        <MembersDialog workspace={workspace} myRole={workspace.role} meId={meId} onClose={() => setMembers(false)} />
+      )}
 
       {open && (
         <ul className="mt-0.5 space-y-px">

@@ -14,7 +14,7 @@ const DESTINATION: Record<LinkType, string> = {
   signup: "/home",
   magiclink: "/home",
   email_change: "/home",
-  invite: "/reset-password", // invited people choose a password first
+  invite: "/reset-password?welcome=1", // invited people choose a name and password first
   recovery: "/reset-password",
 };
 
@@ -39,7 +39,7 @@ export async function verifyEmailLink(_prev: { error: string } | null, form: For
         : friendlyAuthError(error.message),
     };
   }
-  if (DESTINATION[type] === "/reset-password") {
+  if (type === "recovery" || type === "invite") {
     const { data } = await supabase.auth.getClaims();
     const sessionId = data?.claims?.session_id;
     if (typeof sessionId === "string") await markMustSetPassword(sessionId);
