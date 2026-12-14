@@ -1,9 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import type { Database } from "./database.types";
 
 /** Supabase client for Server Components, Server Actions and Route Handlers. */
 export async function createClient() {
+  // Supabase reads the clock (token expiry); tell Next.js this is request-time work.
+  await io();
   const cookieStore = await cookies();
 
   return createServerClient<Database>(

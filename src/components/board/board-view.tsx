@@ -190,7 +190,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search"
-            className="w-36 bg-transparent outline-none placeholder:text-grey focus:w-52"
+            className="w-48 bg-transparent outline-none placeholder:text-grey"
           />
           {query && (
             <button type="button" aria-label="Clear search" onClick={() => setQuery("")}>
