@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { verifyEmailLink } from "./actions";
 
 const COPY: Record<string, { title: string; body: string; button: string }> = {
@@ -40,8 +40,15 @@ const COPY: Record<string, { title: string; body: string; button: string }> = {
 
 export function VerifyForm() {
   const params = useSearchParams();
-  const tokenHash = params.get("token_hash") ?? "";
-  const type = params.get("type") ?? "";
+  // Read the token once, then keep it only in memory: the effect below clears it
+  // from the address bar so it doesn't sit in history or show in screenshots.
+  const [{ tokenHash, type }] = useState(() => ({
+    tokenHash: params.get("token_hash") ?? "",
+    type: params.get("type") ?? "",
+  }));
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(null, "", "/verify");
+  }, []);
   const copy = COPY[type];
   const [state, action, pending] = useActionState(verifyEmailLink, null);
 
