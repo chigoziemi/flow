@@ -29,7 +29,7 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteBoard } from "@/app/(app)/actions";
 import { colorVar } from "@/lib/colors";
@@ -76,7 +76,6 @@ export function BoardView({ initial }: { initial: BoardData }) {
 
   // The view (?view=) and the open item (?item=) live in the URL, so they can be linked to.
   const searchParams = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const view = (VIEWS.some((v) => v.id === searchParams.get("view")) ? searchParams.get("view") : "table") as ViewKind;
   const openItemId = searchParams.get("item");
@@ -87,9 +86,10 @@ export function BoardView({ initial }: { initial: BoardData }) {
       if (value) params.set(key, value);
       else params.delete(key);
       const qs = params.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      // Native history keeps useSearchParams in sync without a server round trip.
+      window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
     },
-    [router, pathname],
+    [pathname],
   );
   const openItemPanel = useCallback((id: string | null) => setParam("item", id), [setParam]);
   const closeItemPanel = useCallback(() => openItemPanel(null), [openItemPanel]);

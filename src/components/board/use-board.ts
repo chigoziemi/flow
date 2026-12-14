@@ -78,11 +78,30 @@ export function useBoard(initial: BoardData) {
 
   const viewers = useLiveBoard(initial.board.id, initial.me, setState, trackUpdate);
 
+  // Writes still in flight. Leaving the page now would drop them, so the
+  // browser is asked to confirm until they finish.
+  const pending = useRef(0);
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (pending.current > 0) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+
   const mutate = useCallback(
     async (update: (s: State) => State, request: () => PgResult | Promise<unknown>) => {
       const before = stateRef.current;
       setState(update);
-      const res = (await request()) as { error?: { message: string } | null } | undefined;
+      pending.current++;
+      let res: { error?: { message: string } | null } | undefined;
+      try {
+        res = (await request()) as typeof res;
+      } catch (e) {
+        res = { error: { message: e instanceof Error ? e.message : "network error" } };
+      } finally {
+        pending.current--;
+      }
       if (res?.error) {
         setState(before);
         toast(`Couldn't save: ${res.error.message}`);
