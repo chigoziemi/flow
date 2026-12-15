@@ -1,8 +1,8 @@
 # Regwell Flow
 
 Flow is a work-management app in the Regwell family: boards of items grouped into sections, with
-typed columns (status, people, date, text, number, checkbox), inline editing, drag-and-drop and
-bulk actions.
+typed columns, four views, automations, public forms, files, dashboards, templates and a
+personal "My work" list.
 
 Stack: Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, Supabase (Postgres,
 Auth, RLS), deployed on Vercel.
@@ -18,7 +18,10 @@ npm run dev
 ## How it fits together
 
 - **Auth**: Supabase email + password. `src/proxy.ts` refreshes the session cookie and sends
-  signed-out visitors to `/login`. Confirmation emails land on `/auth/callback`.
+  signed-out visitors to `/login`; `/` is the public landing page (signed-in people go to `/home`),
+  and `/f/<id>` public forms need no session. Confirmation emails land on `/auth/callback`.
+  People change their name, avatar colour and password at `/settings`; profiles only allow
+  `full_name` and `avatar_color` to be updated.
 - **Data model** (`supabase/migrations`): `workspaces` → `boards` → `groups` + `board_columns`;
   `items` belong to a group and keep their cell values in `items.data` (JSON keyed by column id),
   so adding a column never needs a schema change. Rows are ordered by fractional `position`.
@@ -40,6 +43,22 @@ npm run dev
   filtered and sorted item list from `board-view.tsx`; filter and sort rules live in
   `board/filters.ts`. Each view remembers which column it uses in `boards.view_settings`.
   Timeline bars read a Timeline column (`{from, to}`) or fall back to a Date column.
+- **Files**: Files columns store `{path, name, size, type}` lists; the objects live in the private
+  `board-files` bucket under `<board>/<item>/`, readable only by board members (10 MB each).
+  Deleting items, groups, columns or boards removes their objects through the Storage API.
+- **Forms**: one `board_forms` row per board. Anyone with the link can read it and submit through
+  the `get_public_form` / `submit_form` functions (validated and rate-limited in SQL).
+- **Automations**: `automations` rows (`trigger` + `action` JSON) run in a database trigger on item
+  changes, plus a daily pg_cron job for "when a date arrives".
+- **Activity**: a trigger on `items` records every create, rename, move and cell change in
+  `item_activity` (who, from, to), shown in the item panel's Activity tab.
+- **Dashboards, My work, search**: dashboards keep their widgets as JSON on `dashboards`; `my_work()`
+  returns items you're in a People column of; Ctrl/⌘ K searches boards, items and updates.
+  `duplicate_board()` copies a board's structure (and optionally items) with new ids.
+- **Returning to a page**: Next keeps visited pages alive in the background, so the board reloads
+  its data whenever its Realtime channel (re)connects, and server-loaded pages call
+  `useRefreshOnReturn()`.
+- **Dialogs**: never `window.confirm`/`alert`; use `useConfirm()` from `src/components/ui/confirm.tsx`.
 - **Styling**: Regwell palette and fonts in `src/app/globals.css`; label colours are stored as keys
   (`sage`, `ochre`, …) and resolved to CSS variables, so dark mode can adjust them.
 
@@ -50,7 +69,9 @@ npm run dev
 2. **Collaboration** (done): item updates, realtime sync and presence, @mentions, notifications,
    workspace invites and members.
 3. **Views** (done): Kanban, Calendar, Timeline; sort and advanced filters.
-4. **Power**: automations, dashboards, forms, files, templates.
+4. **Power** (done): automations, dashboards, forms, files, templates.
+5. **Everyday** (done): landing page, account settings, My work, global search, item activity,
+   duplicate board, CSV export, mobile navigation.
 
 ## Supabase settings to check before going live
 

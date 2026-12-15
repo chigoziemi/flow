@@ -553,14 +553,14 @@ function BoardHeader({
         />
       </div>
 
-      <nav className="mt-4 flex gap-1 text-sm" aria-label="Board views">
+      <nav className="scroll-quiet -mx-4 mt-4 flex gap-1 overflow-x-auto px-4 text-sm md:mx-0 md:px-0" aria-label="Board views">
         {VIEWS.map((v) => (
           <button
             key={v.id}
             type="button"
             onClick={() => onView(v.id)}
             aria-current={view === v.id ? "page" : undefined}
-            className={`flex items-center gap-1.5 border-b-2 px-2 pb-2 ${
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pb-2 ${
               view === v.id ? "border-ink font-medium" : "border-transparent text-grey hover:text-ink"
             }`}
           >
