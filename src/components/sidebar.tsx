@@ -3,6 +3,7 @@
 import {
   ChevronDown,
   ChevronRight,
+  Gauge,
   Home,
   LayoutGrid,
   MoreHorizontal,
@@ -17,7 +18,8 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { createBoard, createWorkspace, deleteWorkspace, renameWorkspace } from "@/app/(app)/actions";
+import { createDashboard, createWorkspace, deleteWorkspace, renameWorkspace } from "@/app/(app)/actions";
+import { NewBoardDialog } from "./new-board-dialog";
 import { colorVar } from "@/lib/colors";
 import type { WorkspaceWithBoards } from "@/lib/data";
 import { MembersDialog } from "./members-dialog";
@@ -155,7 +157,10 @@ function WorkspaceSection({
   const boards = query
     ? workspace.boards.filter((b) => b.name.toLowerCase().includes(query))
     : workspace.boards;
-  if (query && boards.length === 0) return null;
+  const dashboards = query
+    ? workspace.dashboards.filter((d) => d.name.toLowerCase().includes(query))
+    : workspace.dashboards;
+  if (query && boards.length === 0 && dashboards.length === 0) return null;
 
   return (
     <div className="pt-2">
@@ -228,6 +233,19 @@ function WorkspaceSection({
             {canManage ? "Invite members" : "Members"}
             <span className="ml-auto text-xs text-grey">{workspace.memberCount}</span>
           </MenuItem>
+          <MenuItem
+            icon={<Gauge size={14} />}
+            onClick={() => {
+              setMenuOpen(false);
+              setOpen(true);
+              startTransition(async () => {
+                const res = await createDashboard(workspace.id, "Dashboard");
+                if (res?.error) toast(res.error);
+              });
+            }}
+          >
+            New dashboard
+          </MenuItem>
           {canManage && (
             <MenuItem
               icon={<Pencil size={14} />}
@@ -258,6 +276,8 @@ function WorkspaceSection({
         </Popover>
       </div>
 
+      {adding && <NewBoardDialog workspaceId={workspace.id} workspaceName={workspace.name} onClose={() => setAdding(false)} />}
+
       {members && (
         <MembersDialog workspace={workspace} myRole={workspace.role} meId={meId} onClose={() => setMembers(false)} />
       )}
@@ -280,25 +300,22 @@ function WorkspaceSection({
               </li>
             );
           })}
-          {adding && (
-            <li className="py-1 pl-4 pr-2">
-              <EditableText
-                value=""
-                autoEdit
-                placeholder="Board name"
-                maxLength={120}
-                onCancel={() => setAdding(false)}
-                inputClassName="w-full py-1 text-sm"
-                onSave={(name) => {
-                  setAdding(false);
-                  startTransition(async () => {
-                    const res = await createBoard(workspace.id, name);
-                    if (res?.error) toast(res.error);
-                  });
-                }}
-              />
-            </li>
-          )}
+          {dashboards.map((d) => {
+            const active = pathname === `/dashboards/${d.id}`;
+            return (
+              <li key={d.id}>
+                <Link
+                  href={`/dashboards/${d.id}`}
+                  className={`flex items-center gap-2.5 rounded-md py-1.5 pl-4 pr-2 text-sm hover:bg-wash ${
+                    active ? "bg-ochre-tint font-medium" : ""
+                  }`}
+                >
+                  <Gauge size={15} className="shrink-0 opacity-60" />
+                  <span className="truncate">{d.name}</span>
+                </Link>
+              </li>
+            );
+          })}
           {pending && <li className="py-1.5 pl-4 text-sm text-grey">Working…</li>}
           {!adding && workspace.boards.length === 0 && (
             <li className="py-1.5 pl-4 text-sm text-grey">No boards yet</li>
