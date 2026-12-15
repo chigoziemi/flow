@@ -3,12 +3,16 @@ import { Suspense } from "react";
 import { Logo } from "@/components/logo";
 import { Sidebar } from "@/components/sidebar";
 import { TopBar } from "@/components/top-bar";
+import { MobileNavProvider } from "@/components/mobile-nav";
+import { ConfirmProvider } from "@/components/ui/confirm";
 import { ToastProvider } from "@/components/ui/toast";
 import { getShell } from "@/lib/data";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <ToastProvider>
+      <ConfirmProvider>
+      <MobileNavProvider>
       <div className="flex h-screen flex-col">
         <Suspense fallback={<TopBarFrame />}>
           <TopBarLoader />
@@ -20,6 +24,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <main className="min-w-0 flex-1 overflow-hidden">{children}</main>
         </div>
       </div>
+      </MobileNavProvider>
+      </ConfirmProvider>
     </ToastProvider>
   );
 }
@@ -35,7 +41,7 @@ function TopBarFrame() {
 async function TopBarLoader() {
   const shell = await getShell();
   if (!shell) redirect("/login");
-  return <TopBar profile={shell.profile} />;
+  return <TopBar profile={shell.profile} workspaces={shell.workspaces} />;
 }
 
 async function SidebarLoader() {
