@@ -72,6 +72,16 @@ npm run dev
   their unread, not-yet-emailed notifications through Resend, from `no-reply@regwell.co.uk`.
   It does nothing until `RESEND_API_KEY` and `CRON_SECRET` are set in Vercel. People opt out in
   Account settings (`profiles.email_digest`).
+- **Computed columns**: Formula, Mirror and Time tracking values are worked out in the browser
+  (`src/lib/computed.ts`, `src/lib/formula.ts`), never stored. Formulas are kept with column ids
+  (`{3f2a…}`) and shown with titles, so renaming a column doesn't break them; the parser is a
+  small hand-written one (no `eval`). Connect boards cells store item ids; `use-linked.ts`
+  loads the linked boards so Mirror columns can read them. Time tracking stores
+  `{total, since}` and ticks locally. `ComputedContext` hands the results to cells, filters,
+  sort and CSV export.
+- **Import**: `src/lib/import.ts` parses CSV/TSV (delimiter detected, UK day-first dates) and
+  `.xlsx` (via `read-excel-file`, loaded only when needed), guesses a type for each column and
+  saves group, columns, then items in batches of 500. Up to 5,000 rows.
 - **Dialogs**: never `window.confirm`/`alert`; use `useConfirm()` from `src/components/ui/confirm.tsx`.
 - **Styling**: Regwell palette and fonts in `src/app/globals.css`; label colours are stored as keys
   (`sage`, `ochre`, …) and resolved to CSS variables, so dark mode can adjust them.
@@ -88,6 +98,7 @@ npm run dev
    duplicate board, CSV export, mobile navigation.
 6. **Teams** (done): subitems, board guests, item dependencies with Timeline arrows, daily email
    digest.
+7. **Data** (done): CSV/Excel import, Formula, Connect boards, Mirror and Time tracking columns.
 
 ## Supabase settings to check before going live
 

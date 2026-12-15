@@ -11,6 +11,7 @@ import { fileUrl, removeStoredFiles, uploadItemFile } from "@/lib/files";
 import { asFiles, asPeople, displayLink, EMAIL_RE, formatBytes, normalizeLink } from "@/lib/values";
 import { useToast } from "../ui/toast";
 import { useConfirm } from "../ui/confirm";
+import { ConnectCell, FormulaCell, MirrorCell, TimeCell } from "./computed-cells";
 
 type Value = ItemData[string] | undefined;
 
@@ -45,6 +46,14 @@ export function Cell(props: CellProps) {
       return <EmailCell {...props} />;
     case "link":
       return <LinkCell {...props} />;
+    case "formula":
+      return <FormulaCell {...props} />;
+    case "mirror":
+      return <MirrorCell {...props} />;
+    case "connect":
+      return <ConnectCell {...props} />;
+    case "time":
+      return <TimeCell {...props} />;
     default:
       return <TextCell {...props} />;
   }

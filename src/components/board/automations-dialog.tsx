@@ -7,6 +7,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { formatDate } from "@/lib/dates";
 import { timeAgo } from "@/lib/time";
 import type { Automation, AutomationAction, AutomationTrigger, Column, ColumnType, ItemData, Member } from "@/lib/types";
+import { COMPUTED_TYPES } from "@/lib/types";
 import { useToast } from "../ui/toast";
 import type { BoardApi } from "./use-board";
 import { useConfirm } from "../ui/confirm";
@@ -243,7 +244,8 @@ function AutomationEditor({
   onSave: (t: AutomationTrigger, a: AutomationAction) => void;
   onCancel: () => void;
 }) {
-  const cols = api.columns;
+  // Formulas and mirrors are worked out on screen, never saved, so nothing can trigger on them.
+  const cols = api.columns.filter((c) => !COMPUTED_TYPES.includes(c.type));
   const dateCols = cols.filter((c) => c.type === "date" || c.type === "timeline");
   const personCols = cols.filter((c) => c.type === "person");
   const settable = cols.filter((c) => SETTABLE.includes(c.type));

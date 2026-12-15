@@ -431,6 +431,85 @@ export function useBoard(initial: BoardData) {
     );
   };
 
+  // ---------- Import ----------
+  /**
+   * Adds imported rows: an optional new group, any new columns, then the items in
+   * batches. Saved step by step (not optimistically) so a failure part-way is reported
+   * with how far it got. Returns the number of items added.
+   */
+  const importData = async (opts: {
+    group: { id: string } | { title: string };
+    columns: { id: string; type: ColumnType; title: string; settings: Column["settings"] }[];
+    rows: { name: string; data: ItemData }[];
+  }): Promise<{ added: number; error?: string }> => {
+    const now = new Date().toISOString();
+    pending.current++;
+    try {
+      let groupId: string;
+      if ("id" in opts.group) groupId = opts.group.id;
+      else {
+        const groups = stateRef.current.groups;
+        const group: Group = {
+          id: crypto.randomUUID(),
+          board_id: boardId,
+          title: opts.group.title.slice(0, 120) || "Imported",
+          color: nextColor(groups.map((g) => g.color)),
+          position: positionBetween(groups.at(-1)?.position, undefined),
+          collapsed: false,
+          created_at: now,
+        };
+        const res = await supabase.from("groups").insert(group);
+        if (res.error) return { added: 0, error: res.error.message };
+        setState((s) => ({ ...s, groups: [...s.groups, group].sort(byPosition) }));
+        groupId = group.id;
+      }
+
+      let lastPos = stateRef.current.columns.at(-1)?.position;
+      const columns: Column[] = opts.columns.map((c) => ({
+        ...c,
+        board_id: boardId,
+        width: DEFAULT_WIDTH[c.type],
+        position: (lastPos = positionBetween(lastPos, undefined)),
+        created_at: now,
+      }));
+      if (columns.length) {
+        const res = await supabase
+          .from("board_columns")
+          .insert(columns.map((c) => ({ ...c, settings: c.settings as JsonValue })));
+        if (res.error) return { added: 0, error: res.error.message };
+        setState((s) => ({ ...s, columns: [...s.columns, ...columns] }));
+      }
+
+      const existing = stateRef.current.items.filter((i) => i.group_id === groupId && !i.parent_id);
+      let pos = existing.reduce((m, i) => Math.max(m, i.position), 0);
+      const items: Item[] = opts.rows.map((r) => ({
+        id: crypto.randomUUID(),
+        board_id: boardId,
+        group_id: groupId,
+        parent_id: null,
+        name: r.name,
+        position: (pos += 1),
+        data: r.data,
+        created_by: null,
+        created_at: now,
+        updated_at: now,
+      }));
+      let added = 0;
+      for (let i = 0; i < items.length; i += 500) {
+        const batch = items.slice(i, i + 500);
+        const res = await supabase.from("items").insert(batch.map(itemRow));
+        if (res.error) return { added, error: res.error.message };
+        added += batch.length;
+        setState((s) => ({ ...s, items: [...s.items, ...batch] }));
+      }
+      return { added };
+    } catch (e) {
+      return { added: 0, error: e instanceof Error ? e.message : "network error" };
+    } finally {
+      pending.current--;
+    }
+  };
+
   // ---------- Dependencies ----------
   /** `itemId` can't really start until `dependsOn` is finished. */
   const addDependency = (itemId: string, dependsOn: string) => {
@@ -464,7 +543,7 @@ export function useBoard(initial: BoardData) {
     );
 
   // ---------- Columns ----------
-  const addColumn = (type: ColumnType, title: string) => {
+  const addColumn = (type: ColumnType, title: string, settings?: Column["settings"]) => {
     const cols = stateRef.current.columns;
     const column: Column = {
       id: crypto.randomUUID(),
@@ -473,7 +552,7 @@ export function useBoard(initial: BoardData) {
       type,
       width: DEFAULT_WIDTH[type],
       position: positionBetween(cols.at(-1)?.position, undefined),
-      settings:
+      settings: settings ?? (
         type === "status"
           ? {
               labels: [
@@ -482,7 +561,7 @@ export function useBoard(initial: BoardData) {
                 { id: crypto.randomUUID().slice(0, 8), text: "Done", color: "sage" },
               ],
             }
-          : {},
+          : {}),
       created_at: new Date().toISOString(),
     };
     void mutate(
@@ -567,6 +646,7 @@ export function useBoard(initial: BoardData) {
     restoreItems,
     addDependency,
     removeDependency,
+    importData,
     addColumn,
     updateColumn,
     resizeColumnLocally,

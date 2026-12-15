@@ -18,6 +18,7 @@ import {
   Palette,
   Pencil,
   Plus,
+  Settings2,
   Trash2,
 } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
@@ -29,6 +30,9 @@ import { asTimeline, Cell, formatDate, formatNumber } from "./cells";
 import type { BoardApi } from "./use-board";
 import { asFiles, asPeople } from "@/lib/values";
 import { useConfirm } from "../ui/confirm";
+import { ColumnSettingsDialog, CONFIGURABLE } from "./column-settings";
+import { useComputed } from "./computed-context";
+import { formatDuration, formatFormula, timeSeconds } from "@/lib/computed";
 
 export const LEAD_WIDTH = 380;
 export const ADD_COL_WIDTH = 44;
@@ -312,7 +316,9 @@ function ColumnHeader({ api, column, isFirst, isLast }: { api: BoardApi; column:
   const ask = useConfirm();
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [configuring, setConfiguring] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
+  const configurable = (CONFIGURABLE as readonly string[]).includes(column.type);
 
   function startResize(e: React.PointerEvent) {
     e.preventDefault();
@@ -375,6 +381,17 @@ function ColumnHeader({ api, column, isFirst, isLast }: { api: BoardApi; column:
         >
           Rename column
         </MenuItem>
+        {configurable && (
+          <MenuItem
+            icon={<Settings2 size={14} />}
+            onClick={() => {
+              setMenu(false);
+              setConfiguring(true);
+            }}
+          >
+            Column settings
+          </MenuItem>
+        )}
         {!isFirst && (
           <MenuItem
             icon={<ArrowLeft size={14} />}
@@ -409,20 +426,25 @@ function ColumnHeader({ api, column, isFirst, isLast }: { api: BoardApi; column:
           Delete column
         </MenuItem>
       </Popover>
+      {configuring && <ColumnSettingsDialog api={api} column={column} onClose={() => setConfiguring(false)} />}
     </div>
   );
 }
 
 function AddColumnButton({ api }: { api: BoardApi }) {
   const [open, setOpen] = useState(false);
+  const [configuring, setConfiguring] = useState<string | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
+  const newColumn = configuring ? api.columns.find((c) => c.id === configuring) : undefined;
 
   function add(type: ColumnType, label: string) {
     const taken = new Set(api.columns.map((c) => c.title));
     let title = label;
     for (let n = 2; taken.has(title); n++) title = `${label} ${n}`;
-    api.addColumn(type, title);
+    const id = api.addColumn(type, title);
     setOpen(false);
+    // Formulas, links and mirrors show nothing until they're set up, so ask straight away.
+    if ((CONFIGURABLE as readonly string[]).includes(type)) setConfiguring(id);
   }
 
   return (
@@ -436,7 +458,7 @@ function AddColumnButton({ api }: { api: BoardApi }) {
       >
         <Plus size={16} />
       </button>
-      <Popover anchorRef={anchor} open={open} onClose={() => setOpen(false)} align="end" className="w-72 p-1.5">
+      <Popover anchorRef={anchor} open={open} onClose={() => setOpen(false)} align="end" className="max-h-[min(32rem,calc(100vh-8rem))] w-72 overflow-y-auto p-1.5">
         <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium uppercase tracking-wide text-grey">Add column</p>
         {COLUMN_TYPES.map((t) => (
           <button
@@ -450,6 +472,18 @@ function AddColumnButton({ api }: { api: BoardApi }) {
           </button>
         ))}
       </Popover>
+      {newColumn && (
+        <ColumnSettingsDialog
+          api={api}
+          column={newColumn}
+          onClose={() => setConfiguring(null)}
+          onCancel={() => {
+            // Backing out of setting up a brand-new column shouldn't leave an empty one behind.
+            setConfiguring(null);
+            api.deleteColumn(newColumn.id);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -691,7 +725,24 @@ function SummaryRow({ columns, items, template }: { columns: Column[]; items: It
 }
 
 function Summary({ column, items }: { column: Column; items: Item[] }) {
+  const ctx = useComputed();
   if (items.length === 0) return null;
+
+  if (column.type === "time") {
+    const total = items.reduce((s, i) => s + timeSeconds(i.data[column.id]), 0);
+    return total ? <span className="font-mono text-[13px]">{formatDuration(total)}</span> : null;
+  }
+
+  if (column.type === "formula" && ctx) {
+    const nums = items.map((i) => ctx.computed.formula(i, column).value).filter((v): v is number => typeof v === "number");
+    if (!nums.length) return null;
+    return (
+      <span className="font-mono text-[13px]">
+        {formatFormula(nums.reduce((a, b) => a + b, 0), column.settings.unit)}
+        <span className="ml-1 font-sans text-xs text-grey">sum</span>
+      </span>
+    );
+  }
 
   if (column.type === "status") {
     const labels = column.settings.labels ?? [];

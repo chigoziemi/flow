@@ -29,6 +29,7 @@ import {
   SquareKanban,
   Table2,
   Trash2,
+  Upload,
   UserPlus,
   X,
   Zap,
@@ -55,9 +56,13 @@ import { FormView } from "./form-view";
 import { AutomationsDialog } from "./automations-dialog";
 import { ItemPanel } from "./item-panel";
 import { exportCsv } from "./export-csv";
+import { ImportDialog } from "./import-dialog";
 import { useBoard } from "./use-board";
 import { asPeople } from "@/lib/values";
 import { useConfirm } from "../ui/confirm";
+import { makeComputed } from "@/lib/computed";
+import { ComputedContext } from "./computed-context";
+import { useLinked } from "./use-linked";
 
 const VIEWS: { id: ViewKind; label: string; icon: typeof Table2 }[] = [
   { id: "table", label: "Main table", icon: Table2 },
@@ -73,6 +78,14 @@ export function BoardView({ initial }: { initial: BoardData }) {
   const members = initial.members;
   const toast = useToast();
 
+  // Formula, connect and mirror columns: values worked out from this board and the boards it links to.
+  const linked = useLinked(columns.flatMap((c) => (c.type === "connect" && c.settings.board_id ? [c.settings.board_id] : [])));
+  const computedData = useMemo(() => {
+    const computed = makeComputed(columns, items, linked, members);
+    return { computed, linked, items: new Map([...linked.items, ...items].map((i) => [i.id, i])) };
+  }, [columns, items, linked, members]);
+  const { computed } = computedData;
+
   const [query, setQuery] = useState("");
   const [person, setPerson] = useState<string | null>(null);
   const [rules, setRules] = useState<FilterRule[]>([]);
@@ -80,6 +93,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [newGroupId, setNewGroupId] = useState<string | null>(null);
   const [automating, setAutomating] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     document.title = `${board.name} · Flow`;
@@ -110,7 +124,10 @@ export function BoardView({ initial }: { initial: BoardData }) {
   const fields = useMemo(() => fieldsFor(columns, board.item_label), [columns, board.item_label]);
   const activeRules = useMemo(() => rules.filter((r) => isActive(r, fields)), [rules, fields]);
   const filtering = query.trim() !== "" || person !== null || activeRules.length > 0;
-  const comparator = useMemo(() => makeComparator(sorts, fields, members, groups), [sorts, fields, members, groups]);
+  const comparator = useMemo(
+    () => makeComparator(sorts, fields, members, groups, computed),
+    [sorts, fields, members, groups, computed],
+  );
   const visibleByGroup = useMemo(() => {
     if (!filtering && !comparator) return itemsByGroup;
     const q = query.trim().toLowerCase();
@@ -119,7 +136,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
     const match = (it: Item) => {
       if (person && !personCols.some((id) => asPeople(it.data[id]).includes(person)))
         return false;
-      if (!activeRules.every((r) => matches(it, r, fields.find((f) => f.id === r.field)))) return false;
+      if (!activeRules.every((r) => matches(it, r, fields.find((f) => f.id === r.field), computed))) return false;
       if (!q) return true;
       if (it.name.toLowerCase().includes(q)) return true;
       return textCols.some((id) => String(it.data[id] ?? "").toLowerCase().includes(q));
@@ -130,7 +147,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
       map.set(gid, comparator ? kept.sort(comparator) : kept);
     }
     return map;
-  }, [filtering, comparator, itemsByGroup, query, person, activeRules, fields, columns]);
+  }, [filtering, comparator, itemsByGroup, query, person, activeRules, fields, columns, computed]);
 
   const visibleGroups = filtering ? groups.filter((g) => (visibleByGroup.get(g.id)?.length ?? 0) > 0) : groups;
   const visibleItems = useMemo(() => groups.flatMap((g) => visibleByGroup.get(g.id) ?? []), [groups, visibleByGroup]);
@@ -245,6 +262,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
   }
 
   return (
+    <ComputedContext.Provider value={computedData}>
     <div className="flex h-full flex-col">
       <BoardHeader
         name={board.name}
@@ -260,11 +278,13 @@ export function BoardView({ initial }: { initial: BoardData }) {
         myRole={initial.myRole}
         viewers={api.viewers}
         onAutomate={() => setAutomating(true)}
+        onImport={() => setImporting(true)}
         onExport={() =>
-          exportCsv({ name: board.name, itemLabel: board.item_label, columns, groups, itemsByGroup, members })
+          exportCsv({ name: board.name, itemLabel: board.item_label, columns, groups, itemsByGroup, members, computed })
         }
       />
       {automating && <AutomationsDialog api={api} members={members} onClose={() => setAutomating(false)} />}
+      {importing && <ImportDialog api={api} members={members} onClose={() => setImporting(false)} />}
 
       {/* Toolbar */}
       {view !== "form" && (
@@ -413,6 +433,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
         />
       )}
     </div>
+    </ComputedContext.Provider>
   );
 }
 
@@ -432,6 +453,7 @@ function BoardHeader({
   myRole,
   viewers,
   onAutomate,
+  onImport,
   onExport,
 }: {
   name: string;
@@ -447,6 +469,7 @@ function BoardHeader({
   myRole: Role;
   viewers: Member[];
   onAutomate: () => void;
+  onImport: () => void;
   onExport: () => void;
 }) {
   const ask = useConfirm();
@@ -532,6 +555,15 @@ function BoardHeader({
               Duplicate board
             </MenuItem>
           )}
+          <MenuItem
+            icon={<Upload size={14} />}
+            onClick={() => {
+              setMenu(false);
+              onImport();
+            }}
+          >
+            Import from CSV or Excel
+          </MenuItem>
           <MenuItem
             icon={<Download size={14} />}
             onClick={() => {

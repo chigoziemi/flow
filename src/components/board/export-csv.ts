@@ -1,6 +1,7 @@
 import type { Column, Group, Item, Member } from "@/lib/types";
 import { asFiles, asPeople } from "@/lib/values";
 import { asTimeline } from "./cells";
+import type { Computed } from "@/lib/computed";
 
 /** A spreadsheet-friendly version of one cell: ISO dates, raw numbers, names instead of ids. */
 function cellText(column: Column, value: unknown, members: Member[]): string {
@@ -45,12 +46,21 @@ export function exportCsv(opts: {
   groups: Group[];
   itemsByGroup: Map<string, Item[]>;
   members: Member[];
+  computed?: Computed;
 }) {
-  const { name, itemLabel, columns, groups, itemsByGroup, members } = opts;
+  const { name, itemLabel, columns, groups, itemsByGroup, members, computed } = opts;
+  const text = (c: Column, it: Item) => {
+    // Formulas, timers (in hours), links and mirrors are exported as they're worked out.
+    if (computed && (c.type === "formula" || c.type === "time" || c.type === "connect" || c.type === "mirror")) {
+      const v = computed.plain(it, c);
+      return v === null ? "" : String(v);
+    }
+    return cellText(c, it.data[c.id], members);
+  };
   const rows = [["Group", itemLabel, ...columns.map((c) => c.title)]];
   for (const g of groups) {
     for (const it of itemsByGroup.get(g.id) ?? []) {
-      rows.push([g.title, it.name, ...columns.map((c) => cellText(c, it.data[c.id], members))]);
+      rows.push([g.title, it.name, ...columns.map((c) => text(c, it))]);
     }
   }
   const csv = "﻿" + rows.map((r) => r.map(escape).join(",")).join("\r\n");

@@ -12,7 +12,14 @@ export type ColumnType =
   | "timeline"
   | "file"
   | "email"
-  | "link";
+  | "link"
+  | "formula"
+  | "connect"
+  | "mirror"
+  | "time";
+
+/** Column types whose values are worked out from other data, never typed in or stored. */
+export const COMPUTED_TYPES: ColumnType[] = ["formula", "mirror"];
 
 /** One uploaded file in a Files cell. `path` is the object's key in the board-files bucket. */
 export type FileValue = { path: string; name: string; size: number; type: string };
@@ -20,13 +27,23 @@ export type FileValue = { path: string; name: string; size: number; type: string
 /** Timeline cell value: an inclusive date range, both YYYY-MM-DD. */
 export type TimelineValue = { from: string; to: string };
 
+/** Time tracking cell value: seconds logged, plus when the running timer started (if it's running). */
+export type TimeValue = { total: number; since?: string };
+
 export type StatusLabel = { id: string; text: string; color: string };
 
 export type ColumnSettings = {
   /** status columns */
   labels?: StatusLabel[];
-  /** number columns */
+  /** number and formula columns */
   unit?: string;
+  /** formula columns: an expression with column references as {column-id} */
+  formula?: string;
+  /** connect columns: the board whose items can be linked */
+  board_id?: string;
+  /** mirror columns: the connect column to follow, and the column to show from the linked board */
+  connect?: string;
+  column?: string;
 };
 
 export type ViewKind = "table" | "kanban" | "calendar" | "timeline" | "form";
@@ -45,7 +62,10 @@ export type Column = Omit<Row<"board_columns">, "type" | "settings"> & {
 };
 
 /** Values keyed by column id. Status: label id. Person: user ids. Date: YYYY-MM-DD. Timeline: range. File: list. */
-export type ItemData = Record<string, string | number | boolean | string[] | TimelineValue | FileValue[] | null>;
+export type ItemData = Record<
+  string,
+  string | number | boolean | string[] | TimelineValue | FileValue[] | TimeValue | null
+>;
 
 export type Item = Omit<Row<"items">, "data"> & { data: ItemData };
 
@@ -73,6 +93,10 @@ export const COLUMN_TYPES: { type: ColumnType; label: string; hint: string }[] =
   { type: "file", label: "Files", hint: "Attach documents and images" },
   { type: "email", label: "Email", hint: "Email addresses you can click to write to" },
   { type: "link", label: "Link", hint: "Web addresses" },
+  { type: "formula", label: "Formula", hint: "Work out a number from other columns" },
+  { type: "connect", label: "Connect boards", hint: "Link items on another board" },
+  { type: "mirror", label: "Mirror", hint: "Show a column from connected items" },
+  { type: "time", label: "Time tracking", hint: "A timer to log time spent" },
 ];
 
 export const DEFAULT_WIDTH: Record<ColumnType, number> = {
@@ -86,6 +110,10 @@ export const DEFAULT_WIDTH: Record<ColumnType, number> = {
   file: 160,
   email: 200,
   link: 200,
+  formula: 140,
+  connect: 200,
+  mirror: 160,
+  time: 140,
 };
 
 // ---------------- Forms ----------------

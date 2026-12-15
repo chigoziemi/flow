@@ -1,5 +1,6 @@
 "use client";
 
+import { asIds, asTime, formatDuration } from "@/lib/computed";
 import { FileInput, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatDate, formatRange, isIsoDate } from "@/lib/dates";
@@ -52,6 +53,15 @@ export function describeValue(column: Column | undefined, value: unknown, member
     }
     case "link":
       return displayLink(String(value));
+    case "time": {
+      const t = asTime(value);
+      if (!t) return null;
+      return t.since ? `timer running (${formatDuration(t.total)} before)` : formatDuration(t.total);
+    }
+    case "connect": {
+      const n = asIds(value).length;
+      return n ? `${n} linked ${n === 1 ? "item" : "items"}` : null;
+    }
     default: {
       const text = String(value).replace(/\s+/g, " ");
       return text.length > 60 ? `${text.slice(0, 60)}…` : text;

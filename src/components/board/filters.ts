@@ -2,6 +2,7 @@ import { addDays, isIsoDate, startOfWeek, todayIso } from "@/lib/dates";
 import type { Column, ColumnType, Group, Item, Member } from "@/lib/types";
 import { asTimeline } from "./cells";
 import { asFiles, asPeople } from "@/lib/values";
+import type { Computed } from "@/lib/computed";
 
 /** A filter or sort can target a column, the item name, or the item's group. */
 export type FieldType = ColumnType | "name" | "group";
@@ -85,7 +86,32 @@ export const CONDITIONS: Record<FieldType, [Condition, string, ValueKind][]> = {
     ["not_empty", "has files", "none"],
     ["empty", "has no files", "none"],
   ],
+  formula: [
+    ["eq", "=", "number"],
+    ["neq", "≠", "number"],
+    ["gt", ">", "number"],
+    ["lt", "<", "number"],
+    ["contains", "contains", "text"],
+    ...EMPTY,
+  ],
+  time: [
+    ["gt", "more than (hours)", "number"],
+    ["lt", "less than (hours)", "number"],
+    ...EMPTY,
+  ],
+  connect: [["contains", "contains", "text"], ["not_contains", "doesn't contain", "text"], ...EMPTY],
+  mirror: [["contains", "contains", "text"], ["not_contains", "doesn't contain", "text"], ...EMPTY],
 };
+
+const COMPUTED_FIELDS: FieldType[] = ["formula", "time", "connect", "mirror"];
+
+/** A field's raw value; computed columns are worked out through `computed`. */
+function rawValue(item: Item, field: Field, computed?: Computed) {
+  if (field.type === "name") return item.name;
+  if (field.type === "group") return item.group_id;
+  if (COMPUTED_FIELDS.includes(field.type)) return field.column && computed ? computed.plain(item, field.column) : null;
+  return item.data[field.id];
+}
 
 export function fieldsFor(columns: Column[], itemLabel: string): Field[] {
   return [
@@ -113,12 +139,12 @@ export function isActive(rule: FilterRule, fields: Field[]) {
   return kind === "none" || (rule.value !== undefined && rule.value !== "");
 }
 
-export function matches(item: Item, rule: FilterRule, field: Field | undefined): boolean {
+export function matches(item: Item, rule: FilterRule, field: Field | undefined, computed?: Computed): boolean {
   if (!field) return true;
   const today = todayIso();
   const weekStart = startOfWeek(today);
   const weekEnd = addDays(weekStart, 6);
-  const raw = field.type === "name" ? item.name : field.type === "group" ? item.group_id : item.data[field.id];
+  const raw = rawValue(item, field, computed);
   const v = rule.value ?? "";
 
   if (rule.cond === "empty") return isEmptyValue(field.type === "timeline" ? asTimeline(raw) : raw);
@@ -128,9 +154,21 @@ export function matches(item: Item, rule: FilterRule, field: Field | undefined):
     case "name":
     case "text":
     case "email":
-    case "link": {
+    case "link":
+    case "connect":
+    case "mirror": {
       const has = String(raw ?? "").toLowerCase().includes(v.toLowerCase());
       return rule.cond === "contains" ? has : !has;
+    }
+    case "formula":
+    case "time": {
+      if (rule.cond === "contains") return String(raw ?? "").toLowerCase().includes(v.toLowerCase());
+      if (typeof raw !== "number") return false;
+      const n = Number(v);
+      if (rule.cond === "eq") return raw === n;
+      if (rule.cond === "neq") return raw !== n;
+      if (rule.cond === "gt") return raw > n;
+      return raw < n;
     }
     case "status":
     case "group":
@@ -173,13 +211,24 @@ export function matches(item: Item, rule: FilterRule, field: Field | undefined):
 }
 
 /** Sort key for a field: [isEmpty, comparable]. Empty values always sort last. */
-function sortKey(item: Item, field: Field, members: Member[], groups: Group[]): [boolean, string | number] {
-  const raw = field.type === "name" ? item.name : field.type === "group" ? item.group_id : item.data[field.id];
+function sortKey(
+  item: Item,
+  field: Field,
+  members: Member[],
+  groups: Group[],
+  computed?: Computed,
+): [boolean, string | number] {
+  const raw = rawValue(item, field, computed);
   switch (field.type) {
+    case "formula":
+    case "time":
+    case "mirror":
+      return [isEmptyValue(raw), typeof raw === "number" ? raw : String(raw ?? "").toLowerCase()];
     case "name":
     case "text":
     case "email":
     case "link":
+    case "connect":
       return [isEmptyValue(raw), String(raw ?? "").toLowerCase()];
     case "group": {
       const g = groups.find((x) => x.id === raw);
@@ -210,15 +259,21 @@ function sortKey(item: Item, field: Field, members: Member[], groups: Group[]): 
   }
 }
 
-export function makeComparator(sorts: SortRule[], fields: Field[], members: Member[], groups: Group[]) {
+export function makeComparator(
+  sorts: SortRule[],
+  fields: Field[],
+  members: Member[],
+  groups: Group[],
+  computed?: Computed,
+) {
   const active = sorts
     .map((s) => ({ ...s, field: fields.find((f) => f.id === s.field) }))
     .filter((s): s is SortRule & { field: Field } => Boolean(s.field));
   if (!active.length) return null;
   return (a: Item, b: Item) => {
     for (const s of active) {
-      const [ea, ka] = sortKey(a, s.field, members, groups);
-      const [eb, kb] = sortKey(b, s.field, members, groups);
+      const [ea, ka] = sortKey(a, s.field, members, groups, computed);
+      const [eb, kb] = sortKey(b, s.field, members, groups, computed);
       if (ea !== eb) return ea ? 1 : -1; // empties last, whatever the direction
       if (ka === kb) continue;
       const cmp = typeof ka === "number" && typeof kb === "number" ? ka - kb : String(ka).localeCompare(String(kb));
