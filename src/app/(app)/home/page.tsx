@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { LayoutGrid } from "lucide-react";
+import { Gauge, LayoutGrid } from "lucide-react";
 import { colorVar } from "@/lib/colors";
 import { getShell } from "@/lib/data";
 import { NewBoardCard } from "./new-board-card";
@@ -40,6 +40,7 @@ async function HomeContent() {
             <h2 className="font-medium">{ws.name}</h2>
             <span className="text-sm text-grey">
               {ws.boards.length} {ws.boards.length === 1 ? "board" : "boards"}
+              {ws.dashboards.length > 0 && ` · ${ws.dashboards.length} ${ws.dashboards.length === 1 ? "dashboard" : "dashboards"}`}
             </span>
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
@@ -56,7 +57,20 @@ async function HomeContent() {
                 <span className="text-sm text-grey">{ws.name}</span>
               </Link>
             ))}
-            <NewBoardCard workspaceId={ws.id} />
+            {ws.dashboards.map((d) => (
+              <Link
+                key={d.id}
+                href={`/dashboards/${d.id}`}
+                className="group flex flex-col rounded-lg border border-line bg-paper p-4 transition-colors hover:border-ink"
+              >
+                <span className="mb-6 flex h-9 w-9 items-center justify-center rounded-md bg-wash text-grey">
+                  <Gauge size={18} />
+                </span>
+                <span className="font-medium group-hover:underline group-hover:underline-offset-2">{d.name}</span>
+                <span className="text-sm text-grey">Dashboard</span>
+              </Link>
+            ))}
+            <NewBoardCard workspaceId={ws.id} workspaceName={ws.name} />
           </div>
         </section>
       ))}

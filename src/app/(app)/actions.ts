@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/database.types";
+import { TEMPLATES } from "@/lib/templates";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -134,4 +136,73 @@ export async function deleteDashboard(id: string) {
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   redirect("/home");
+}
+
+/** Creates a board from one of the templates in src/lib/templates.ts. */
+export async function createBoardFromTemplate(workspaceId: string, name: string, templateId: string) {
+  const template = TEMPLATES.find((t) => t.id === templateId);
+  if (!template) return { error: "Unknown template" };
+  if (template.id === "starter") return createBoard(workspaceId, name);
+
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const me = claims?.claims?.sub;
+  if (!me) return { error: "Please sign in again." };
+
+  const today = new Date();
+  const day = (offset: string) => {
+    const d = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + Number(offset)));
+    return d.toISOString().slice(0, 10);
+  };
+  const types = new Map(template.columns.map((c) => [c.key, c.type]));
+  const resolve = (key: string, v: unknown): unknown => {
+    const type = types.get(key);
+    if (type === "date" && typeof v === "string") return day(v);
+    if (type === "timeline" && v && typeof v === "object" && "from" in v && "to" in v)
+      return { from: day(String(v.from)), to: day(String(v.to)) };
+    if (type === "person" && Array.isArray(v)) return v.map((x) => (x === "$me" ? me : x));
+    return v;
+  };
+  const spec = {
+    item_label: template.item_label,
+    columns: template.columns,
+    groups: template.groups,
+    items: template.items.map((i) => ({
+      ...i,
+      data: Object.fromEntries(Object.entries(i.data ?? {}).map(([k, v]) => [k, resolve(k, v)])),
+    })),
+    views: template.views ?? {},
+  };
+
+  const { data: boardId, error } = await supabase.rpc("create_board_from_spec", {
+    p_workspace_id: workspaceId,
+    p_name: name.trim() || template.name,
+    p_spec: spec as unknown as Json,
+  });
+  if (error) return { error: error.message };
+
+  if (template.automations?.length) {
+    const [{ data: cols }, { data: groups }] = await Promise.all([
+      supabase.from("board_columns").select("id, title").eq("board_id", boardId),
+      supabase.from("groups").select("id, position").eq("board_id", boardId).order("position"),
+    ]);
+    const colId = (key: string) => {
+      const title = template.columns.find((c) => c.key === key)?.title;
+      return cols?.find((c) => c.title === title)?.id;
+    };
+    const rows = template.automations.map((a) => {
+      const trigger = a.trigger.type === "item_created" ? a.trigger : { ...a.trigger, column: colId(a.trigger.column) };
+      const action =
+        a.action.type === "move_group"
+          ? { type: "move_group", group: groups?.[a.action.group]?.id }
+          : a.action.type === "assign"
+            ? { type: "assign", column: colId(a.action.column), person: me }
+            : { ...a.action, column: colId(a.action.column) };
+      return { board_id: boardId, trigger: trigger as unknown as NonNullable<Json>, action: action as unknown as NonNullable<Json> };
+    });
+    await supabase.from("automations").insert(rows);
+  }
+
+  revalidatePath("/", "layout");
+  redirect(`/boards/${boardId}`);
 }
