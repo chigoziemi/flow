@@ -13,6 +13,7 @@ import { MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { Battery, BarList, breakdown, DeadlineList, SliceTable, StatTile } from "./widgets";
 import { useConfirm } from "../ui/confirm";
+import { useRefreshOnReturn } from "@/lib/use-refresh-on-return";
 
 const TYPES: { type: WidgetType; label: string; hint: string }[] = [
   { type: "number", label: "Number", hint: "Count items, or add up a Numbers column" },
@@ -38,6 +39,7 @@ function candidates(type: WidgetType, agg: Widget["agg"], columns: Column[]): { 
 export function DashboardView({ initial }: { initial: DashboardData }) {
   const ask = useConfirm();
   const [widgets, setWidgets] = useState<Widget[]>(initial.dashboard.widgets);
+  useRefreshOnReturn();
   const [editing, setEditing] = useState<Widget | "new" | null>(null);
   const [refreshing, startRefresh] = useTransition();
   const router = useRouter();
@@ -69,7 +71,7 @@ export function DashboardView({ initial }: { initial: DashboardData }) {
         onAdd={() => setEditing("new")}
       />
 
-      <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-8 pb-16 pt-6">
+      <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-4 md:px-8 pb-16 pt-6">
         {widgets.length === 0 ? (
           <div className="mx-auto max-w-md rounded-lg border border-dashed border-line px-6 py-12 text-center">
             <p className="font-serif text-xl">An empty dashboard</p>
@@ -141,7 +143,7 @@ function DashboardHeader({
   }, [name]);
 
   return (
-    <header className="border-b border-line bg-paper px-8 pb-4 pt-5">
+    <header className="border-b border-line bg-paper px-4 md:px-8 pb-4 pt-5">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm text-grey">{workspaceName} · Dashboard</p>

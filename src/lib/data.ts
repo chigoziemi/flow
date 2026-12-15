@@ -151,3 +151,34 @@ export async function getDashboard(dashboardId: string): Promise<DashboardData |
     members: members ?? [],
   };
 }
+
+export type MyWorkData = {
+  items: Item[];
+  boards: { id: string; name: string; workspaceName: string }[];
+  columns: Column[];
+  groups: Group[];
+};
+
+/** Items the signed-in person is assigned to, with what's needed to show their status and dates. */
+export async function getMyWork(): Promise<MyWorkData> {
+  const supabase = await createClient();
+  const { data: items } = await supabase.rpc("my_work");
+  const boardIds = [...new Set((items ?? []).map((i) => i.board_id))];
+  if (boardIds.length === 0) return { items: [], boards: [], columns: [], groups: [] };
+  const [boards, columns, groups] = await Promise.all([
+    supabase.from("boards").select("id, name, workspaces(name)").in("id", boardIds),
+    supabase
+      .from("board_columns")
+      .select("*")
+      .in("board_id", boardIds)
+      .in("type", ["status", "date", "timeline"])
+      .order("position"),
+    supabase.from("groups").select("*").in("board_id", boardIds),
+  ]);
+  return {
+    items: (items ?? []) as Item[],
+    boards: (boards.data ?? []).map((b) => ({ id: b.id, name: b.name, workspaceName: b.workspaces?.name ?? "" })),
+    columns: (columns.data ?? []) as Column[],
+    groups: groups.data ?? [],
+  };
+}

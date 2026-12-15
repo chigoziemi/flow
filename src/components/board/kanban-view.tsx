@@ -60,7 +60,7 @@ export function KanbanView({ api, items, members, onOpenItem }: ViewProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-4 px-8 pt-4">
+      <div className="flex items-center gap-4 px-4 md:px-8 pt-4">
         <ColumnPicker label="Lanes from" value={column.id} columns={candidates} onChange={choose} />
       </div>
       <DndContext
@@ -71,7 +71,7 @@ export function KanbanView({ api, items, members, onOpenItem }: ViewProps) {
         onDragEnd={onDragEnd}
         onDragCancel={() => setDragging(null)}
       >
-        <div className="scroll-quiet flex min-h-0 flex-1 gap-4 overflow-x-auto px-8 pb-10 pt-4">
+        <div className="scroll-quiet flex min-h-0 flex-1 gap-4 overflow-x-auto px-4 md:px-8 pb-10 pt-4">
           {lanes.map((lane) => (
             <Lane
               key={lane.id}

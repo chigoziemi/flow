@@ -39,3 +39,6 @@ export function normalizeLink(raw: string): string | null {
 export function displayLink(url: string) {
   return url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
 }
+
+/** Status labels that mean the work is finished ("Done", "Fixed", "Shipped"…). */
+export const DONE_RE = /\b(done|complete|completed|closed|finished|shipped|resolved|fixed|won|hired|published)\b/i;

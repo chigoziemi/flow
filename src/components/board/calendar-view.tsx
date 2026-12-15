@@ -101,7 +101,7 @@ export function CalendarView({ api, items, onOpenItem }: ViewProps) {
   }
 
   return (
-    <div className="flex h-full flex-col px-8 pb-8 pt-4">
+    <div className="flex h-full flex-col px-4 md:px-8 pb-8 pt-4">
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
           <button type="button" aria-label="Previous month" onClick={() => shiftMonth(-1)} className="rounded-md p-1.5 hover:bg-wash">

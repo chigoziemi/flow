@@ -81,6 +81,15 @@ export async function deleteBoard(id: string) {
   redirect("/home");
 }
 
+/** Copies a board's columns, groups, views and automations, and optionally its items (not their files). */
+export async function duplicateBoard(id: string, withItems: boolean) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("duplicate_board", { p_board_id: id, p_with_items: withItems });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  redirect(`/boards/${data}`);
+}
+
 /** New dashboards start with a useful set of widgets built from the workspace's boards. */
 export async function createDashboard(workspaceId: string, name: string) {
   const supabase = await createClient();

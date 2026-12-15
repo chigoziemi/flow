@@ -79,7 +79,7 @@ export function TimelineView({ api, items, members, onOpenItem }: ViewProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-4 px-8 py-3">
+      <div className="flex flex-wrap items-center gap-4 px-4 md:px-8 py-3">
         <div className="flex rounded-md border border-line p-0.5 text-sm" role="group" aria-label="Zoom">
           {ZOOMS.map((z) => (
             <button

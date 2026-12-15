@@ -9,6 +9,7 @@ import { addDays, formatDate, isIsoDate, todayIso } from "@/lib/dates";
 import { BY_GROUP, type Column, type Item, type Widget } from "@/lib/types";
 import { asPeople } from "@/lib/values";
 import { asTimeline, formatNumber } from "../board/cells";
+import { DONE_RE } from "@/lib/values";
 
 type Source = DashboardData["boards"][number] & { column?: Column; byGroup: boolean };
 
@@ -101,7 +102,7 @@ export function numberValue(widget: Widget, data: DashboardData): number | null 
   return widget.agg === "sum" ? sum : sum / values.length;
 }
 
-const DONE = /\b(done|complete|completed|closed|finished|shipped|resolved)\b/i;
+const DONE = DONE_RE;
 
 /** Is the item finished, judging by any status column's label? */
 function isDone(item: Item, columns: Column[]) {

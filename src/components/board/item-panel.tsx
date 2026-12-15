@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle, MoreHorizontal, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
+import { History, MessageCircle, MoreHorizontal, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
 import { deserialize, parts } from "@/lib/mentions";
@@ -14,6 +14,7 @@ import { MentionInput, type MentionInputHandle } from "../ui/mention-input";
 import { MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { FileList } from "./cells";
+import { ItemActivity } from "./item-activity";
 import type { BoardApi } from "./use-board";
 import { asFiles } from "@/lib/values";
 import { fileUrls, isImage } from "@/lib/files";
@@ -45,7 +46,7 @@ export function ItemPanel({
   const composer = useRef<MentionInputHandle>(null);
   const toast = useToast();
   const { trackUpdate } = api;
-  const [tab, setTab] = useState<"updates" | "files">("updates");
+  const [tab, setTab] = useState<"updates" | "files" | "activity">("updates");
   const fileCount = api.columns
     .filter((c) => c.type === "file")
     .reduce((n, c) => n + asFiles(item.data[c.id]).length, 0);
@@ -189,11 +190,16 @@ export function ItemPanel({
               <Paperclip size={15} /> Files
               {fileCount > 0 && <span className="text-grey">/ {fileCount}</span>}
             </PanelTab>
+            <PanelTab active={tab === "activity"} onClick={() => setTab("activity")}>
+              <History size={15} /> Activity
+            </PanelTab>
           </nav>
         </header>
 
         <div className="scroll-quiet flex-1 overflow-y-auto px-6 py-5">
-          {tab === "files" ? (
+          {tab === "activity" ? (
+            <ItemActivity api={api} item={item} members={members} />
+          ) : tab === "files" ? (
             <ItemFiles api={api} item={item} />
           ) : (
           <>

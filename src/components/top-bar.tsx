@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Menu, Search } from "lucide-react";
+import { ListChecks, LogOut, Menu, Search, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { WorkspaceWithBoards } from "@/lib/data";
@@ -75,6 +75,14 @@ export function TopBar({ profile, workspaces }: { profile: Profile; workspaces: 
           <p className="font-medium">{profile.full_name}</p>
           <p className="truncate text-sm text-grey">{profile.email}</p>
         </div>
+        <div className="border-b border-line py-1.5">
+          <MenuLink href="/my-work" onClick={() => setOpen(false)}>
+            <ListChecks size={15} className="opacity-70" /> My work
+          </MenuLink>
+          <MenuLink href="/settings" onClick={() => setOpen(false)}>
+            <Settings size={15} className="opacity-70" /> Account settings
+          </MenuLink>
+        </div>
         <form action="/auth/signout" method="post" className="pt-1.5">
           <button
             type="submit"
@@ -86,5 +94,13 @@ export function TopBar({ profile, workspaces }: { profile: Profile; workspaces: 
       </Popover>
       {searching && <SearchDialog workspaces={workspaces} onClose={() => setSearching(false)} />}
     </header>
+  );
+}
+
+function MenuLink({ href, onClick, children }: { href: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <Link href={href} onClick={onClick} className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm hover:bg-wash">
+      {children}
+    </Link>
   );
 }

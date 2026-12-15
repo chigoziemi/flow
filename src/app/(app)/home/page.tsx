@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Home" };
 export default function HomePage() {
   return (
     <div className="scroll-quiet h-full overflow-y-auto">
-      <Suspense fallback={<div className="mx-auto max-w-5xl px-8 py-10 text-grey">Loading…</div>}>
+      <Suspense fallback={<div className="mx-auto max-w-5xl px-4 md:px-8 py-10 text-grey">Loading…</div>}>
         <HomeContent />
       </Suspense>
     </div>
@@ -24,7 +24,7 @@ async function HomeContent() {
   const firstName = shell.profile.full_name?.split(" ")[0];
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-10">
+    <div className="mx-auto max-w-5xl px-4 md:px-8 py-10">
       <h1 className="font-serif text-4xl">Welcome back{firstName ? `, ${firstName}` : ""}.</h1>
       <p className="mt-1 text-grey">Pick up a board, or start a new one.</p>
 

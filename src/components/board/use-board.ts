@@ -78,11 +78,10 @@ export function useBoard(initial: BoardData) {
     });
   }, []);
 
-  const viewers = useLiveBoard(initial.board.id, initial.me, setState, trackUpdate);
-
   // Writes still in flight. Leaving the page now would drop them, so the
   // browser is asked to confirm until they finish.
   const pending = useRef(0);
+  const viewers = useLiveBoard(initial.board.id, initial.me, setState, setUpdateIndex, trackUpdate, pending);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
       if (pending.current > 0) e.preventDefault();
@@ -480,7 +479,9 @@ function useLiveBoard(
   boardId: string,
   me: Member,
   setState: React.Dispatch<React.SetStateAction<State>>,
+  setUpdateIndex: React.Dispatch<React.SetStateAction<Map<string, string>>>,
   trackUpdate: (id: string, itemId: string | null) => void,
+  pending: React.RefObject<number>,
 ) {
   const [viewers, setViewers] = useState<Member[]>([]);
 
@@ -533,10 +534,33 @@ function useLiveBoard(
         });
     };
 
+    // Changes made while the channel was closed (the page was in the background, or the
+    // connection dropped) never arrive as events, so reload once it's listening again.
+    const resync = async () => {
+      const supabase = createClient();
+      const [board, columns, groups, items, updates] = await Promise.all([
+        supabase.from("boards").select("*").eq("id", boardId).maybeSingle(),
+        supabase.from("board_columns").select("*").eq("board_id", boardId),
+        supabase.from("groups").select("*").eq("board_id", boardId),
+        supabase.from("items").select("*").eq("board_id", boardId).order("position"),
+        supabase.from("item_updates").select("id, item_id").eq("board_id", boardId),
+      ]);
+      // An edit still saving would be overwritten by the older copy; its own events follow.
+      if (pending.current > 0 || !board.data || columns.error || groups.error || items.error) return;
+      setState({
+        board: board.data as Board,
+        columns: ([...(columns.data ?? [])] as Column[]).sort(byPosition),
+        groups: [...(groups.data ?? [])].sort(byPosition),
+        items: (items.data ?? []) as Item[],
+      });
+      if (!updates.error) setUpdateIndex(new Map((updates.data ?? []).map((u) => [u.id, u.item_id])));
+    };
+
     return openChannel(`board:${boardId}`, { config: { presence: { key: me.id } } }, setup, (channel) => {
       void channel.track({ id: me.id, full_name: me.full_name, email: me.email, avatar_color: me.avatar_color });
+      void resync();
     });
-  }, [boardId, me, setState, trackUpdate]);
+  }, [boardId, me, setState, setUpdateIndex, trackUpdate, pending]);
 
   return viewers;
 }

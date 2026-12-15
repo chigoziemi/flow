@@ -117,7 +117,7 @@ function FormEditor({ api, form, onSave }: { api: BoardApi; form: BoardForm; onS
 
   return (
     <div className="scroll-quiet h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-8 py-8">
+      <div className="mx-auto max-w-3xl px-4 md:px-8 py-8">
         {/* Sharing */}
         <section className="rounded-lg border border-line bg-paper p-5">
           <div className="flex flex-wrap items-center gap-4">

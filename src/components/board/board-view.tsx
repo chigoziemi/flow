@@ -20,6 +20,8 @@ import {
   CircleUserRound,
   FileInput,
   Copy,
+  CopyPlus,
+  Download,
   FolderInput,
   MoreHorizontal,
   Plus,
@@ -33,7 +35,7 @@ import {
 } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { deleteBoard } from "@/app/(app)/actions";
+import { deleteBoard, duplicateBoard } from "@/app/(app)/actions";
 import { colorVar } from "@/lib/colors";
 import type { BoardData } from "@/lib/data";
 import { positionBetween } from "@/lib/position";
@@ -41,7 +43,7 @@ import type { Item, Member, Role, ViewKind } from "@/lib/types";
 import { MembersDialog } from "../members-dialog";
 import { Avatar } from "../ui/avatar";
 import { EditableText } from "../ui/editable-text";
-import { MenuItem, Popover } from "../ui/popover";
+import { MenuDivider, MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { CalendarView } from "./calendar-view";
 import { FilterButton, SortButton } from "./filter-controls";
@@ -52,6 +54,7 @@ import { TimelineView } from "./timeline-view";
 import { FormView } from "./form-view";
 import { AutomationsDialog } from "./automations-dialog";
 import { ItemPanel } from "./item-panel";
+import { exportCsv } from "./export-csv";
 import { useBoard } from "./use-board";
 import { asPeople } from "@/lib/values";
 import { useConfirm } from "../ui/confirm";
@@ -255,12 +258,15 @@ export function BoardView({ initial }: { initial: BoardData }) {
         myRole={initial.myRole}
         viewers={api.viewers}
         onAutomate={() => setAutomating(true)}
+        onExport={() =>
+          exportCsv({ name: board.name, itemLabel: board.item_label, columns, groups, itemsByGroup, members })
+        }
       />
       {automating && <AutomationsDialog api={api} members={members} onClose={() => setAutomating(false)} />}
 
       {/* Toolbar */}
       {view !== "form" && (
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper px-8 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper px-4 md:px-8 py-2.5">
         <NewItemButton label={board.item_label} onNewItem={newItem} onNewGroup={() => newGroup(true)} />
         <label className="ml-2 flex items-center gap-2 rounded-md border border-transparent px-2 py-1 text-sm hover:border-line focus-within:border-ink">
           <Search size={15} className="text-grey" />
@@ -321,7 +327,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
         </div>
       )}
       {view === "table" && (
-        <div className="scroll-quiet min-h-0 flex-1 overflow-auto px-8 pb-28 pt-6">
+        <div className="scroll-quiet min-h-0 flex-1 overflow-auto px-4 md:px-8 pb-28 pt-6">
           <DndContext
             id={`board-${board.id}`} // fixed id: the generated one differs between server and client
             sensors={sensors}
@@ -423,6 +429,7 @@ function BoardHeader({
   myRole,
   viewers,
   onAutomate,
+  onExport,
 }: {
   name: string;
   description: string | null;
@@ -437,8 +444,10 @@ function BoardHeader({
   myRole: Role;
   viewers: Member[];
   onAutomate: () => void;
+  onExport: () => void;
 }) {
   const ask = useConfirm();
+  const [duplicating, setDuplicating] = useState(false);
   const [menu, setMenu] = useState(false);
   const [members, setMembers] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -446,8 +455,8 @@ function BoardHeader({
   const toast = useToast();
 
   return (
-    <header className="relative bg-paper px-8 pt-5">
-      <div className="absolute right-8 top-5 flex items-center gap-3">
+    <header className="relative bg-paper px-4 pt-5 md:px-8">
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-2 sm:gap-3 md:absolute md:right-8 md:top-5 md:mb-0">
         {viewers.length > 0 && (
           <div className="flex items-center" aria-label={`Also viewing: ${viewers.map((v) => v.full_name || v.email).join(", ")}`}>
             {viewers.slice(0, 4).map((v, i) => (
@@ -456,25 +465,28 @@ function BoardHeader({
               </span>
             ))}
             {viewers.length > 4 && <span className="ml-1.5 text-xs text-grey">+{viewers.length - 4}</span>}
-            <span className="ml-2 text-xs text-grey">viewing now</span>
+            <span className="ml-2 hidden text-xs text-grey sm:inline">viewing now</span>
           </div>
         )}
         <button
           type="button"
           onClick={onAutomate}
+          aria-label="Automate"
           className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-wash"
         >
-          <Zap size={15} /> Automate
+          <Zap size={15} /> <span className="hidden sm:inline">Automate</span>
         </button>
         <button
           type="button"
           onClick={() => setMembers(true)}
+          aria-label={myRole === "member" ? "Members" : "Invite"}
           className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-wash"
         >
-          <UserPlus size={15} /> {myRole === "member" ? "Members" : "Invite"}
+          <UserPlus size={15} /> <span className="hidden sm:inline">{myRole === "member" ? "Members" : "Invite"}</span>
         </button>
       </div>
       {members && <MembersDialog workspace={workspace} myRole={myRole} meId={me.id} onClose={() => setMembers(false)} />}
+      {duplicating && <DuplicateBoardDialog boardId={boardId} name={name} onClose={() => setDuplicating(false)} />}
       <p className="text-sm text-grey">{workspaceName}</p>
       <div className="-ml-1.5 mt-0.5 flex items-center gap-2">
         <EditableText
@@ -482,7 +494,7 @@ function BoardHeader({
           onSave={onRename}
           maxLength={120}
           className="font-serif text-[30px] leading-tight"
-          inputClassName="font-serif text-[30px] leading-tight w-[28rem]"
+          inputClassName="font-serif text-[30px] leading-tight w-full max-w-[28rem]"
         />
         <button
           ref={anchor}
@@ -493,7 +505,26 @@ function BoardHeader({
         >
           <MoreHorizontal size={18} />
         </button>
-        <Popover anchorRef={anchor} open={menu} onClose={() => setMenu(false)} className="w-48 p-1.5">
+        <Popover anchorRef={anchor} open={menu} onClose={() => setMenu(false)} className="w-52 p-1.5">
+          <MenuItem
+            icon={<CopyPlus size={14} />}
+            onClick={() => {
+              setMenu(false);
+              setDuplicating(true);
+            }}
+          >
+            Duplicate board
+          </MenuItem>
+          <MenuItem
+            icon={<Download size={14} />}
+            onClick={() => {
+              setMenu(false);
+              onExport();
+            }}
+          >
+            Export to CSV
+          </MenuItem>
+          <MenuDivider />
           <MenuItem
             danger
             icon={<Trash2 size={14} />}
@@ -701,5 +732,80 @@ function BarButton({
       {icon}
       {label}
     </button>
+  );
+}
+
+function DuplicateBoardDialog({ boardId, name, onClose }: { boardId: string; name: string; onClose: () => void }) {
+  const [withItems, setWithItems] = useState(true);
+  const [pending, startTransition] = useTransition();
+  const toast = useToast();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4" onClick={onClose}>
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="duplicate-title"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          startTransition(async () => {
+            const res = await duplicateBoard(boardId, withItems);
+            if (res?.error) toast(res.error);
+          });
+        }}
+        className="w-full max-w-md rounded-xl border border-line bg-paper p-6 shadow-[0_24px_60px_rgba(0,0,0,0.25)]"
+      >
+        <h2 id="duplicate-title" className="font-serif text-xl">
+          Duplicate &ldquo;{name}&rdquo;
+        </h2>
+        <p className="mt-1 text-sm text-grey">The copy keeps the columns, groups, views and automations.</p>
+        <fieldset className="mt-5 space-y-2">
+          <legend className="sr-only">What to copy</legend>
+          {[
+            { value: true, title: "Structure and items", hint: "Every item and its values. Attached files aren't copied." },
+            { value: false, title: "Structure only", hint: "An empty board with the same set-up." },
+          ].map((o) => (
+            <label
+              key={o.title}
+              className={`flex cursor-pointer gap-3 rounded-lg border px-4 py-3 ${withItems === o.value ? "border-ink bg-cream" : "border-line"}`}
+            >
+              <input
+                type="radio"
+                name="copy"
+                checked={withItems === o.value}
+                onChange={() => setWithItems(o.value)}
+                className="mt-1 accent-black"
+                autoFocus={o.value}
+              />
+              <span>
+                <span className="block text-sm font-medium">{o.title}</span>
+                <span className="block text-sm text-grey">{o.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <div className="mt-6 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-md border border-line px-4 py-1.5 text-sm hover:bg-wash">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={pending}
+            className="rounded-md bg-black px-4 py-1.5 text-sm font-medium text-cream hover:opacity-90 disabled:opacity-50"
+          >
+            {pending ? "Duplicating…" : "Duplicate"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
