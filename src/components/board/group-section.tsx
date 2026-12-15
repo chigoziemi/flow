@@ -106,14 +106,14 @@ export function GroupSection(props: Props) {
                       {subitems.map((sub) => (
                         <ItemRow key={sub.id} {...props} item={sub} template={template} color={color} isSubitem />
                       ))}
-                      <AddSubitemRow api={api} parent={item} template={template} color={color} />
+                      {!api.readOnly && <AddSubitemRow api={api} parent={item} template={template} color={color} />}
                     </>
                   )}
                 </Fragment>
               );
             })}
           </SortableContext>
-          <AddItemRow api={api} group={group} template={template} color={color} />
+          {!api.readOnly && <AddItemRow api={api} group={group} template={template} color={color} />}
           <SummaryRow columns={api.columns} items={items} template={template} />
         </div>
       )}
@@ -151,6 +151,7 @@ function GroupHeader({
         type="button"
         onClick={() => setMenu((m) => !m)}
         aria-label={`${group.title} options`}
+        hidden={api.readOnly}
         className="-ml-8 rounded p-1 text-grey opacity-0 hover:bg-wash group-hover/gh:opacity-100 focus:opacity-100"
       >
         <MoreHorizontal size={16} />
@@ -253,7 +254,7 @@ function GroupHeader({
                   void ask({ title: "A board needs at least one group", message: "Add another group first, then delete this one.", notice: true });
                   return;
                 }
-                if (count === 0 || (await ask({ title: `Delete "${group.title}"?`, message: `Its ${count} ${label.toLowerCase()}${count === 1 ? "" : "s"} will be deleted too.`, confirmLabel: "Delete group" }))) {
+                if (count === 0 || (await ask({ title: `Move "${group.title}" to the trash?`, message: `Its ${count} ${label.toLowerCase()}${count === 1 ? "" : "s"} go with it. You can restore them from Trash for 30 days.`, confirmLabel: "Move to trash" }))) {
                   api.deleteGroup(group.id);
                 }
               }}
@@ -289,12 +290,12 @@ function HeaderRow({
         style={{ boxShadow: `inset 6px 0 0 ${color}` }}
       >
         <span className="flex w-[42px] shrink-0 justify-center pl-1.5">
-          <RowCheckbox
+          {!api.readOnly && <RowCheckbox
             checked={all}
             indeterminate={some}
             label="Select all in group"
             onChange={() => onToggleMany(ids, !all)}
-          />
+          />}
         </span>
         <EditableText
           value={api.board.item_label}
@@ -362,11 +363,13 @@ function ColumnHeader({ api, column, isFirst, isLast }: { api: BoardApi; column:
         type="button"
         onClick={() => setMenu((m) => !m)}
         aria-label={`${column.title} column options`}
+        hidden={api.readOnly}
         className="absolute right-1 rounded p-0.5 opacity-0 hover:bg-wash group-hover/ch:opacity-100 focus:opacity-100"
       >
         <MoreHorizontal size={15} />
       </button>
       <span
+        hidden={api.readOnly}
         onPointerDown={startResize}
         className="absolute -right-[3px] top-0 z-10 h-full w-[6px] cursor-col-resize hover:bg-ochre/50"
         aria-hidden
@@ -447,6 +450,10 @@ function AddColumnButton({ api }: { api: BoardApi }) {
     if ((CONFIGURABLE as readonly string[]).includes(type)) setConfiguring(id);
   }
 
+  if (api.readOnly) {
+    return <div role="columnheader" className="h-9 rounded-tr-md border-y border-r border-line bg-paper" />;
+  }
+
   return (
     <div role="columnheader" className="flex h-9 items-center justify-center rounded-tr-md border-y border-r border-line bg-paper">
       <button
@@ -518,7 +525,7 @@ function ItemRow({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     data: { type: "item", groupId: item.group_id },
-    disabled: dragDisabled || isSubitem,
+    disabled: dragDisabled || isSubitem || api.readOnly,
   });
   const isSelected = selected.has(item.id);
   const bg = isSelected ? "bg-select" : isSubitem ? "bg-cream" : "bg-paper";
@@ -541,7 +548,9 @@ function ItemRow({
       >
         {isSubitem && <span className="w-7 shrink-0 self-stretch border-r border-line" aria-hidden />}
         <span className="flex w-[42px] shrink-0 items-center justify-center pl-1.5">
-          <RowCheckbox checked={isSelected} label={`Select ${item.name}`} onChange={() => onToggle(item.id)} />
+          {!api.readOnly && (
+            <RowCheckbox checked={isSelected} label={`Select ${item.name}`} onChange={() => onToggle(item.id)} />
+          )}
         </span>
         {!isSubitem && (
           <button
@@ -556,7 +565,7 @@ function ItemRow({
             <GripVertical size={14} />
           </button>
         )}
-        {!isSubitem && (
+        {!isSubitem && (subitemCount > 0 || !api.readOnly) && (
           <button
             type="button"
             onClick={onToggleSubitems}

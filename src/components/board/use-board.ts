@@ -63,6 +63,20 @@ export function useBoard(initial: BoardData) {
   const toast = useToast();
   const router = useRouter();
   const supabase = createClient();
+  /** Viewers, view-only guests and archived boards: nothing is saved. */
+  // Archiving arrives live (realtime) before the page refreshes, so follow the board row too.
+  const readOnly = initial.access !== "edit" || Boolean(state.board.archived_at);
+  const readOnlyRef = useRef(readOnly);
+  useLayoutEffect(() => {
+    readOnlyRef.current = readOnly;
+  });
+  const refuse = useCallback(() => {
+    toast(
+      stateRef.current.board.archived_at
+        ? "This board is archived. Restore it to make changes."
+        : "You can view this board but not change it.",
+    );
+  }, [toast]);
 
   // update id -> item id, for the speech-bubble counters on each row
   const [updateIndex, setUpdateIndex] = useState(() => new Map(initial.updateIndex));
@@ -95,6 +109,10 @@ export function useBoard(initial: BoardData) {
 
   const mutate = useCallback(
     async (update: (s: State) => State, request: () => PgResult | Promise<unknown>) => {
+      if (readOnlyRef.current) {
+        refuse();
+        return false;
+      }
       const before = stateRef.current;
       setState(update);
       pending.current++;
@@ -113,7 +131,7 @@ export function useBoard(initial: BoardData) {
       }
       return true;
     },
-    [toast],
+    [toast, refuse],
   );
 
   const boardId = state.board.id;
@@ -173,27 +191,55 @@ export function useBoard(initial: BoardData) {
     return group.id;
   };
 
-  const updateGroup = (id: string, patch: Partial<Pick<Group, "title" | "color" | "collapsed">>) =>
-    mutate(
+  const updateGroup = (id: string, patch: Partial<Pick<Group, "title" | "color" | "collapsed">>) => {
+    // Someone who can only view still folds groups away, just without saving it.
+    if (readOnlyRef.current && Object.keys(patch).every((k) => k === "collapsed")) {
+      setState((s) => ({ ...s, groups: s.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
+      return Promise.resolve(true);
+    }
+    return mutate(
       (s) => ({ ...s, groups: s.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }),
       () => supabase.from("groups").update(patch).eq("id", id),
     );
+  };
 
+  /** Moves a group and its items to the trash, with Undo on the toast. */
   const deleteGroup = async (id: string) => {
-    const paths = filePaths(stateRef.current.items.filter((i) => i.group_id === id));
+    const before = stateRef.current;
+    const group = before.groups.find((g) => g.id === id);
+    let trashId: string | null = null;
     const ok = await mutate(
-      (s) => ({
-        ...s,
-        groups: s.groups.filter((g) => g.id !== id),
-        items: s.items.filter((i) => i.group_id !== id),
-        dependencies: s.dependencies.filter((d) => {
-          const gone = (itemId: string) => s.items.some((i) => i.id === itemId && i.group_id === id);
-          return !gone(d.item_id) && !gone(d.depends_on);
-        }),
-      }),
-      () => supabase.from("groups").delete().eq("id", id),
+      (s) => {
+        const gone = new Set(s.items.filter((i) => i.group_id === id).map((i) => i.id));
+        return {
+          ...s,
+          groups: s.groups.filter((g) => g.id !== id),
+          items: s.items.filter((i) => !gone.has(i.id)),
+          dependencies: s.dependencies.filter((d) => !gone.has(d.item_id) && !gone.has(d.depends_on)),
+        };
+      },
+      async () => {
+        const res = await supabase.rpc("trash_group", { p_group: id });
+        trashId = res.data;
+        return res;
+      },
     );
-    if (ok) void removeStoredFiles(paths);
+    if (ok && trashId && group) {
+      const id2 = trashId;
+      toast(`Moved "${group.title}" to the trash`, {
+        label: "Undo",
+        run: () =>
+          void mutate(
+            (s) => ({
+              ...s,
+              groups: [...s.groups.filter((g) => g.id !== group.id), group].sort(byPosition),
+              items: [...s.items.filter((i) => i.group_id !== group.id), ...before.items.filter((i) => i.group_id === group.id)],
+              dependencies: before.dependencies,
+            }),
+            () => supabase.rpc("restore_trash", { p_id: id2 }),
+          ),
+      });
+    }
     return ok;
   };
 
@@ -288,8 +334,7 @@ export function useBoard(initial: BoardData) {
         }),
     );
 
-  // Stored files of deleted items are removed once the Undo window has passed.
-  const fileTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // Files of trashed items stay until the trash is emptied; a deleted column's go at once.
   const filePaths = (items: Item[], columnId?: string) => {
     const cols = stateRef.current.columns.filter((c) => c.type === "file" && (!columnId || c.id === columnId));
     return items.flatMap((i) => cols.flatMap((c) => asFiles(i.data[c.id]).map((f) => f.path)));
@@ -301,28 +346,24 @@ export function useBoard(initial: BoardData) {
     return stateRef.current.items.filter((i) => set.has(i.id) || (i.parent_id !== null && set.has(i.parent_id)));
   };
 
-  const deleteItems = async (ids: string[]) => {
+  /** Moves items (and their subitems) to the trash. Resolves to the trash entry, for Undo. */
+  const deleteItems = async (ids: string[]): Promise<string | null> => {
     const removed = withSubitems(ids);
     const gone = new Set(removed.map((i) => i.id));
+    let trashId: string | null = null;
     const ok = await mutate(
       (s) => ({
         ...s,
         items: s.items.filter((i) => !gone.has(i.id)),
         dependencies: s.dependencies.filter((d) => !gone.has(d.item_id) && !gone.has(d.depends_on)),
       }),
-      () => supabase.from("items").delete().in("id", ids),
+      async () => {
+        const res = await supabase.rpc("trash_items", { p_ids: ids });
+        trashId = res.data;
+        return res;
+      },
     );
-    if (ok) {
-      for (const it of removed) {
-        const paths = filePaths([it]);
-        if (!paths.length) continue;
-        fileTimers.current.set(it.id, setTimeout(() => {
-          fileTimers.current.delete(it.id);
-          void removeStoredFiles(paths);
-        }, 8000));
-      }
-    }
-    return ok;
+    return ok ? trashId : null;
   };
 
   const duplicateItems = (ids: string[]) => {
@@ -388,6 +429,11 @@ export function useBoard(initial: BoardData) {
     original: { group_id: string; position: number },
     final: { group_id: string; position: number },
   ) => {
+    if (readOnlyRef.current) {
+      placeItemLocally(id, original.group_id, original.position);
+      refuse();
+      return;
+    }
     placeItemLocally(id, final.group_id, final.position);
     if (final.group_id === original.group_id && final.position === original.position) return;
     void supabase
@@ -402,34 +448,19 @@ export function useBoard(initial: BoardData) {
       });
   };
 
-  /** Puts deleted items back (the toast's Undo), parents before their subitems. */
-  const restoreItems = (items: Item[], dependencies: Dependency[] = []) => {
-    for (const it of items) {
-      clearTimeout(fileTimers.current.get(it.id));
-      fileTimers.current.delete(it.id);
-    }
-    const parents = items.filter((i) => !i.parent_id);
-    const children = items.filter((i) => i.parent_id);
-    return mutate(
-      (s) => ({ ...s, items: [...s.items, ...items], dependencies: [...s.dependencies, ...dependencies] }),
-      async () => {
-        if (parents.length) {
-          const res = await supabase.from("items").insert(parents.map(itemRow));
-          if (res.error) return res;
-        }
-        if (children.length) {
-          const res = await supabase.from("items").insert(children.map(itemRow));
-          if (res.error) return res;
-        }
-        if (dependencies.length) {
-          return supabase.from("item_dependencies").insert(
-            dependencies.map(({ item_id, depends_on }) => ({ board_id: boardId, item_id, depends_on })),
-          );
-        }
-        return { error: null };
+  /** Puts trashed items back (the toast's Undo). */
+  const restoreItems = (trashId: string, items: Item[], dependencies: Dependency[] = []) =>
+    mutate(
+      (s) => {
+        const known = new Set(s.items.map((i) => i.id));
+        return {
+          ...s,
+          items: [...s.items, ...items.filter((i) => !known.has(i.id))],
+          dependencies: [...s.dependencies, ...dependencies],
+        };
       },
+      () => supabase.rpc("restore_trash", { p_id: trashId }),
     );
-  };
 
   // ---------- Import ----------
   /**
@@ -442,6 +473,7 @@ export function useBoard(initial: BoardData) {
     columns: { id: string; type: ColumnType; title: string; settings: Column["settings"] }[];
     rows: { name: string; data: ItemData }[];
   }): Promise<{ added: number; error?: string }> => {
+    if (readOnlyRef.current) return { added: 0, error: "You can view this board but not change it." };
     const now = new Date().toISOString();
     pending.current++;
     try {
@@ -623,6 +655,7 @@ export function useBoard(initial: BoardData) {
 
   return {
     ...state,
+    readOnly,
     itemsByGroup,
     subitemsByParent,
     withSubitems,
@@ -729,6 +762,18 @@ function useLiveBoard(
               : s;
           }),
         )
+        // Trashed rows are hidden from everyone, so their own UPDATE events never arrive;
+        // the trash entry says what went. (Restores arrive as ordinary UPDATEs.)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "trash", filter: byBoard }, (p) => {
+          const entry = p.new as { item_ids?: string[]; group_id?: string | null };
+          const gone = new Set(entry.item_ids ?? []);
+          setState((s) => ({
+            ...s,
+            groups: entry.group_id ? s.groups.filter((g) => g.id !== entry.group_id) : s.groups,
+            items: s.items.filter((i) => !gone.has(i.id) && i.group_id !== entry.group_id),
+            dependencies: s.dependencies.filter((d) => !gone.has(d.item_id) && !gone.has(d.depends_on)),
+          }));
+        })
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "boards", filter: `id=eq.${boardId}` }, (p) =>
           setState((s) => ({ ...s, board: { ...s.board, ...(p.new as Partial<Board>) } })),
         )
@@ -761,12 +806,14 @@ function useLiveBoard(
       ]);
       // An edit still saving would be overwritten by the older copy; its own events follow.
       if (pending.current > 0 || !board.data || columns.error || groups.error || items.error || dependencies.error) return;
+      const liveItems = (items.data ?? []) as Item[];
+      const live = new Set(liveItems.map((i) => i.id));
       setState({
         board: board.data as Board,
         columns: ([...(columns.data ?? [])] as Column[]).sort(byPosition),
         groups: [...(groups.data ?? [])].sort(byPosition),
-        items: (items.data ?? []) as Item[],
-        dependencies: dependencies.data ?? [],
+        items: liveItems,
+        dependencies: (dependencies.data ?? []).filter((d) => live.has(d.item_id) && live.has(d.depends_on)),
       });
       if (!updates.error) setUpdateIndex(new Map((updates.data ?? []).map((u) => [u.id, u.item_id])));
     };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useReadOnly } from "./read-only";
 
 type Props = {
   value: string;
@@ -29,7 +30,8 @@ export function EditableText({
   allowEmpty,
   maxLength = 255,
 }: Props) {
-  const [editing, setEditing] = useState(Boolean(autoEdit));
+  const readOnly = useReadOnly();
+  const [editing, setEditing] = useState(Boolean(autoEdit) && !readOnly);
   const [draft, setDraft] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
   // Enter and the blur that follows must not both save.
@@ -54,6 +56,10 @@ export function EditableText({
       return;
     }
     onSave(next);
+  }
+
+  if (readOnly) {
+    return value ? <span className={`min-w-0 truncate border border-transparent px-1.5 ${className}`}>{value}</span> : null;
   }
 
   if (editing) {

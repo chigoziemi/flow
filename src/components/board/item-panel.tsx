@@ -224,15 +224,19 @@ export function ItemPanel({
             <ItemFiles api={api} item={item} />
           ) : (
           <>
-          <MentionInput
-            ref={composer}
-            members={members}
-            autoFocus
-            placeholder="Write an update and mention others with @"
-            submitLabel="Update"
-            pending={posting}
-            onSubmit={(body) => void post(body)}
-          />
+          {api.readOnly ? (
+            <p className="rounded-md bg-wash px-3 py-2 text-sm text-grey">You can read updates on this board but not post them.</p>
+          ) : (
+            <MentionInput
+              ref={composer}
+              members={members}
+              autoFocus
+              placeholder="Write an update and mention others with @"
+              submitLabel="Update"
+              pending={posting}
+              onSubmit={(body) => void post(body)}
+            />
+          )}
 
           <div className="mt-6 space-y-4">
             {updates === null && <p className="text-sm text-grey">Loading updates…</p>}
@@ -432,6 +436,7 @@ function ItemFiles({ api, item }: { api: BoardApi; item: Item }) {
         <p className="font-serif text-lg">No Files column yet</p>
         <p className="mt-1 text-sm text-grey">Add one to attach documents and images to every {api.board.item_label.toLowerCase()}.</p>
         <button
+          hidden={api.readOnly}
           type="button"
           onClick={() => api.addColumn("file", "Files")}
           className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-black px-3 py-1.5 text-sm font-medium text-cream hover:opacity-90"

@@ -52,7 +52,8 @@ export type ViewKind = "table" | "kanban" | "calendar" | "timeline" | "form";
 export type ViewSettings = Partial<Record<Exclude<ViewKind, "table" | "form">, { column?: string }>>;
 
 export type Board = Omit<Row<"boards">, "view_settings"> & { view_settings: ViewSettings };
-export type Group = Row<"groups">;
+/** Trashed groups and items never reach the client (row-level security hides them). */
+export type Group = Omit<Row<"groups">, "deleted_at">;
 export type Workspace = Row<"workspaces">;
 export type Profile = Row<"profiles">;
 
@@ -67,13 +68,16 @@ export type ItemData = Record<
   string | number | boolean | string[] | TimelineValue | FileValue[] | TimeValue | null
 >;
 
-export type Item = Omit<Row<"items">, "data"> & { data: ItemData };
+export type Item = Omit<Row<"items">, "data" | "deleted_at"> & { data: ItemData };
 
 export type Member = Pick<Profile, "id" | "full_name" | "email" | "avatar_color">;
 
 /** A workspace role, or "guest": someone invited to one board only. */
 export type WorkspaceRole = Database["public"]["Enums"]["workspace_role"];
 export type Role = WorkspaceRole | "guest";
+/** What the signed-in person can do on a board. */
+export type Access = "edit" | "view";
+export type TrashEntry = Row<"trash"> & { kind: "item" | "group" | "board" };
 
 /** `item_id` is waiting on `depends_on`. */
 export type Dependency = Row<"item_dependencies">;

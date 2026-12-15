@@ -169,9 +169,9 @@ export type Database = {
         ]
       }
       board_guests: {
-        Row: { board_id: string; created_at: string; invited_by: string | null; user_id: string }
-        Insert: { board_id: string; created_at?: string; invited_by?: string | null; user_id: string }
-        Update: { board_id?: string; created_at?: string; invited_by?: string | null; user_id?: string }
+        Row: { board_id: string; can_edit: boolean; created_at: string; invited_by: string | null; user_id: string }
+        Insert: { board_id: string; can_edit?: boolean; created_at?: string; invited_by?: string | null; user_id: string }
+        Update: { board_id?: string; can_edit?: boolean; created_at?: string; invited_by?: string | null; user_id?: string }
         Relationships: [
           { foreignKeyName: "board_guests_board_id_fkey"; columns: ["board_id"]; isOneToOne: false; referencedRelation: "boards"; referencedColumns: ["id"] },
           { foreignKeyName: "board_guests_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
@@ -179,37 +179,49 @@ export type Database = {
       }
       boards: {
         Row: {
+          archived_at: string | null
           created_at: string
           created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           description: string | null
           id: string
           item_label: string
           name: string
           position: number
+          private: boolean
           updated_at: string
           view_settings: NonNullable<Json>
           workspace_id: string
         }
         Insert: {
+          archived_at?: string | null
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string | null
           id?: string
           item_label?: string
           name: string
           position?: number
+          private?: boolean
           updated_at?: string
           view_settings?: NonNullable<Json>
           workspace_id: string
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string | null
           id?: string
           item_label?: string
           name?: string
           position?: number
+          private?: boolean
           updated_at?: string
           view_settings?: NonNullable<Json>
           workspace_id?: string
@@ -272,6 +284,7 @@ export type Database = {
           collapsed: boolean
           color: string
           created_at: string
+          deleted_at: string | null
           id: string
           position: number
           title: string
@@ -281,6 +294,7 @@ export type Database = {
           collapsed?: boolean
           color?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           position?: number
           title: string
@@ -290,6 +304,7 @@ export type Database = {
           collapsed?: boolean
           color?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           position?: number
           title?: string
@@ -310,6 +325,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           data: NonNullable<Json>
+          deleted_at: string | null
           group_id: string
           id: string
           name: string
@@ -322,6 +338,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           data?: NonNullable<Json>
+          deleted_at?: string | null
           group_id: string
           id?: string
           name: string
@@ -334,6 +351,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           data?: NonNullable<Json>
+          deleted_at?: string | null
           group_id?: string
           id?: string
           name?: string
@@ -586,6 +604,46 @@ export type Database = {
         }
         Relationships: []
       }
+      trash: {
+        Row: {
+          board_id: string
+          deleted_at: string
+          deleted_by: string | null
+          group_id: string | null
+          id: string
+          item_ids: string[]
+          kind: string
+          name: string
+          workspace_id: string
+        }
+        Insert: {
+          board_id: string
+          deleted_at?: string
+          deleted_by?: string | null
+          group_id?: string | null
+          id?: string
+          item_ids?: string[]
+          kind: string
+          name: string
+          workspace_id: string
+        }
+        Update: {
+          board_id?: string
+          deleted_at?: string
+          deleted_by?: string | null
+          group_id?: string | null
+          id?: string
+          item_ids?: string[]
+          kind?: string
+          name?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          { foreignKeyName: "trash_board_id_fkey"; columns: ["board_id"]; isOneToOne: false; referencedRelation: "boards"; referencedColumns: ["id"] },
+          { foreignKeyName: "trash_group_id_fkey"; columns: ["group_id"]; isOneToOne: false; referencedRelation: "groups"; referencedColumns: ["id"] },
+          { foreignKeyName: "trash_workspace_id_fkey"; columns: ["workspace_id"]; isOneToOne: false; referencedRelation: "workspaces"; referencedColumns: ["id"] },
+        ]
+      }
       workspace_members: {
         Row: {
           created_at: string
@@ -646,7 +704,7 @@ export type Database = {
     Functions: {
       board_people: {
         Args: { p_board_id: string }
-        Returns: { avatar_color: string; email: string; full_name: string; id: string; role: string }[]
+        Returns: { access: string; added: boolean; avatar_color: string; email: string; full_name: string; id: string; role: string }[]
       }
       create_board: {
         Args: { p_name: string; p_workspace_id: string }
@@ -676,6 +734,19 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Tables"]["items"]["Row"][]
       }
+      purge_expired_trash: { Args: Record<PropertyKey, never>; Returns: string[] }
+      purge_trash: { Args: { p_id: string }; Returns: string[] }
+      restore_trash: { Args: { p_id: string }; Returns: string }
+      set_board_access: { Args: { p_board: string; p_can_edit: boolean; p_user: string }; Returns: undefined }
+      set_board_archived: { Args: { p_archived: boolean; p_board: string }; Returns: undefined }
+      set_board_private: { Args: { p_board: string; p_private: boolean }; Returns: undefined }
+      set_member_role: {
+        Args: { p_role: Database["public"]["Enums"]["workspace_role"]; p_user: string; p_workspace: string }
+        Returns: undefined
+      }
+      trash_board: { Args: { p_board: string }; Returns: string }
+      trash_group: { Args: { p_group: string }; Returns: string }
+      trash_items: { Args: { p_ids: string[] }; Returns: string }
       set_item_value: {
         Args: { p_column_id: string; p_item_id: string; p_value: Json }
         Returns: undefined
@@ -686,7 +757,7 @@ export type Database = {
       }
     }
     Enums: {
-      workspace_role: "owner" | "admin" | "member"
+      workspace_role: "owner" | "admin" | "member" | "viewer"
     }
     CompositeTypes: {
       [_ in never]: never

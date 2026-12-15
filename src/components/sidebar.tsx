@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  Archive,
   ChevronDown,
   ChevronRight,
   Gauge,
   Home,
   ListChecks,
   LayoutGrid,
+  Lock,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
@@ -221,6 +223,25 @@ function SidebarBody({
             <Plus size={15} /> Add workspace
           </button>
         )}
+
+        <div className="mt-3 space-y-px border-t border-line pt-3">
+          <Link
+            href="/archive"
+            className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-grey hover:bg-wash hover:text-ink ${
+              pathname === "/archive" ? "bg-wash font-medium text-ink" : ""
+            }`}
+          >
+            <Archive size={15} className="opacity-70" /> Archive
+          </Link>
+          <Link
+            href="/trash"
+            className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-grey hover:bg-wash hover:text-ink ${
+              pathname === "/trash" ? "bg-wash font-medium text-ink" : ""
+            }`}
+          >
+            <Trash2 size={15} className="opacity-70" /> Trash
+          </Link>
+        </div>
       </nav>
     </>
   );
@@ -242,7 +263,9 @@ function WorkspaceSection({
   const ask = useConfirm();
   const [open, setOpen] = useState(true);
   const [members, setMembers] = useState(false);
-  const canManage = workspace.role !== "member";
+  const canManage = workspace.role === "owner" || workspace.role === "admin";
+  // Viewers can open everything but create nothing.
+  const canCreate = workspace.role !== "viewer";
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -309,6 +332,7 @@ function WorkspaceSection({
         </button>
         <button
           type="button"
+          hidden={!canCreate}
           onClick={() => {
             setOpen(true);
             setAdding(true);
@@ -329,7 +353,7 @@ function WorkspaceSection({
             {canManage ? "Invite members" : "Members"}
             <span className="ml-auto text-xs text-grey">{workspace.memberCount}</span>
           </MenuItem>
-          <MenuItem
+          {canCreate && <MenuItem
             icon={<Gauge size={14} />}
             onClick={() => {
               setMenuOpen(false);
@@ -341,7 +365,7 @@ function WorkspaceSection({
             }}
           >
             New dashboard
-          </MenuItem>
+          </MenuItem>}
           {canManage && (
             <MenuItem
               icon={<Pencil size={14} />}
@@ -392,6 +416,7 @@ function WorkspaceSection({
                 >
                   <LayoutGrid size={15} className="shrink-0 opacity-60" />
                   <span className="truncate">{b.name}</span>
+                  {b.private && <Lock size={12} className="ml-auto shrink-0 text-grey" aria-label="Private" />}
                 </Link>
               </li>
             );

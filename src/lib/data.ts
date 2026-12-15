@@ -1,11 +1,26 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "./supabase/server";
-import type { Board, Column, Dashboard, Dependency, Group, Item, Member, Profile, Role, Workspace, WorkspaceRole } from "./types";
+import type {
+  Access,
+  Board,
+  Column,
+  Dashboard,
+  Dependency,
+  Group,
+  Item,
+  Member,
+  Profile,
+  Role,
+  TrashEntry,
+  Workspace,
+  WorkspaceRole,
+} from "./types";
 import { byPosition } from "./position";
 
 export type WorkspaceWithBoards = Workspace & {
-  boards: Pick<Board, "id" | "name" | "position">[];
+  /** Boards in the sidebar: not archived. */
+  boards: Pick<Board, "id" | "name" | "position" | "private">[];
   dashboards: { id: string; name: string; position: number }[];
   /** The signed-in person's role here. */
   role: WorkspaceRole;
@@ -26,15 +41,18 @@ export const getShell = cache(async () => {
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase
       .from("workspaces")
-      .select("*, boards(id, name, position), dashboards(id, name, position), workspace_members(user_id, role)")
+      .select("*, boards(id, name, position, private, archived_at), dashboards(id, name, position), workspace_members(user_id, role)")
       .order("created_at"),
-    supabase.from("board_guests").select("created_at, boards(id, name)").eq("user_id", userId).order("created_at"),
+    supabase.from("board_guests").select("created_at, boards(id, name, archived_at)").eq("user_id", userId).order("created_at"),
   ]);
 
   const mine = (workspaces ?? [])
     .map(({ workspace_members: members, ...w }) => ({
       ...w,
-      boards: [...w.boards].sort(byPosition),
+      boards: w.boards
+        .filter((b) => !b.archived_at)
+        .map((b) => ({ id: b.id, name: b.name, position: b.position, private: b.private }))
+        .sort(byPosition),
       dashboards: [...w.dashboards].sort(byPosition),
       role: members.find((m) => m.user_id === userId)?.role,
       memberCount: members.length,
@@ -47,7 +65,7 @@ export const getShell = cache(async () => {
     workspaces: mine,
     /** Boards someone shared with this person as a guest (outside their own workspaces). */
     sharedBoards: (guestRows ?? [])
-      .flatMap((g) => (g.boards ? [{ id: g.boards.id, name: g.boards.name }] : []))
+      .flatMap((g) => (g.boards && !g.boards.archived_at ? [{ id: g.boards.id, name: g.boards.name }] : []))
       .filter((b) => !inMine.has(b.id)),
   };
 });
@@ -70,6 +88,10 @@ export type BoardData = {
   /** The signed-in person, and their role in this board's workspace ("guest" if only invited to the board). */
   me: Member;
   myRole: Role;
+  /** Whether they can change the board, or only look at it. */
+  access: Access;
+  /** Owners, admins and the board's creator archive it, make it private, invite to it and trash it. */
+  canManage: boolean;
   /** Every update on the board as [update id, item id], for the row counters. */
   updateIndex: [string, string][];
 };
@@ -97,8 +119,11 @@ export async function getBoard(boardId: string): Promise<BoardData | null> {
   const rows = people.data ?? [];
   const members: Member[] = rows.map(({ id, full_name, email, avatar_color }) => ({ id, full_name, email, avatar_color }));
   const me = members.find((m) => m.id === userId);
-  const myRole = rows.find((m) => m.id === userId)?.role as Role | undefined;
-  if (!me || !myRole) return null;
+  const myRow = rows.find((m) => m.id === userId);
+  const myRole = myRow?.role as Role | undefined;
+  if (!me || !myRole || !myRow) return null;
+  const itemsList = (items.data ?? []) as Item[];
+  const live = new Set(itemsList.map((i) => i.id));
 
   const { workspaces, ...boardRow } = board;
   return {
@@ -106,12 +131,16 @@ export async function getBoard(boardId: string): Promise<BoardData | null> {
     workspace: myRole === "guest" ? null : workspaces,
     columns: (columns.data ?? []) as Column[],
     groups: groups.data ?? [],
-    items: (items.data ?? []) as Item[],
-    dependencies: dependencies.data ?? [],
+    items: itemsList,
+    // Links to trashed items wait in the trash with them.
+    dependencies: (dependencies.data ?? []).filter((d) => live.has(d.item_id) && live.has(d.depends_on)),
     members,
     guestIds: rows.filter((r) => r.role === "guest").map((r) => r.id),
     me,
     myRole,
+    access: myRow.access === "edit" ? "edit" : "view",
+    canManage:
+      myRole === "owner" || myRole === "admin" || (myRole !== "viewer" && myRole !== "guest" && board.created_by === userId),
     updateIndex: (updates.data ?? []).map((u) => [u.id, u.item_id] as [string, string]),
   };
 }
@@ -197,3 +226,64 @@ export async function getMyWork(): Promise<MyWorkData> {
     groups: groups.data ?? [],
   };
 }
+
+export type TrashRow = TrashEntry & {
+  /** Whole days until it's deleted for good. */
+  daysLeft: number;
+  boardName: string;
+  workspaceName: string;
+  deletedByName: string | null;
+};
+
+/** What the signed-in person can see in the trash, newest first, and their archived boards. */
+export async function getTrash(): Promise<{ trash: TrashRow[]; archived: ArchivedBoard[] }> {
+  const supabase = await createClient();
+  const [{ data: trash }, { data: archived }] = await Promise.all([
+    supabase
+      .from("trash")
+      .select("*, workspaces(name)")
+      .order("deleted_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("boards")
+      .select("id, name, archived_at, created_by, workspace_id, workspaces(name)")
+      .not("archived_at", "is", null)
+      .order("archived_at", { ascending: false }),
+  ]);
+  // Boards of item and group entries are still readable; trashed boards are not, so use the entry's name.
+  const boardIds = [...new Set((trash ?? []).filter((t) => t.kind !== "board").map((t) => t.board_id))];
+  const deleterIds = [...new Set((trash ?? []).flatMap((t) => (t.deleted_by ? [t.deleted_by] : [])))];
+  const [{ data: boards }, { data: people }] = await Promise.all([
+    boardIds.length ? supabase.from("boards").select("id, name").in("id", boardIds) : { data: [] },
+    deleterIds.length ? supabase.from("profiles").select("id, full_name, email").in("id", deleterIds) : { data: [] },
+  ]);
+  const boardName = new Map((boards ?? []).map((b) => [b.id, b.name]));
+  const personName = new Map((people ?? []).map((p) => [p.id, p.full_name || p.email]));
+  const now = Date.now();
+  return {
+    trash: (trash ?? []).map(({ workspaces, ...t }) => ({
+      ...(t as TrashEntry),
+      daysLeft: Math.max(0, 30 - Math.floor((now - new Date(t.deleted_at).getTime()) / 86_400_000)),
+      boardName: t.kind === "board" ? t.name : (boardName.get(t.board_id) ?? ""),
+      workspaceName: workspaces?.name ?? "",
+      deletedByName: (t.deleted_by && personName.get(t.deleted_by)) || null,
+    })),
+    archived: (archived ?? []).map((b) => ({
+      id: b.id,
+      name: b.name,
+      archivedAt: b.archived_at!,
+      workspaceId: b.workspace_id,
+      workspaceName: b.workspaces?.name ?? "",
+      createdBy: b.created_by,
+    })),
+  };
+}
+
+export type ArchivedBoard = {
+  id: string;
+  name: string;
+  archivedAt: string;
+  workspaceId: string;
+  workspaceName: string;
+  createdBy: string | null;
+};

@@ -14,6 +14,8 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import {
+  Archive,
+  ArchiveRestore,
   CalendarDays,
   ChartGantt,
   ChevronDown,
@@ -23,6 +25,8 @@ import {
   CopyPlus,
   Download,
   FolderInput,
+  Lock,
+  LockOpen,
   MoreHorizontal,
   Plus,
   Search,
@@ -34,9 +38,9 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { deleteBoard, duplicateBoard } from "@/app/(app)/actions";
+import { deleteBoard, duplicateBoard, setBoardArchived, setBoardPrivate } from "@/app/(app)/actions";
 import { colorVar } from "@/lib/colors";
 import type { BoardData } from "@/lib/data";
 import { positionBetween } from "@/lib/position";
@@ -60,6 +64,7 @@ import { ImportDialog } from "./import-dialog";
 import { useBoard } from "./use-board";
 import { asPeople } from "@/lib/values";
 import { useConfirm } from "../ui/confirm";
+import { ReadOnlyContext } from "../ui/read-only";
 import { makeComputed } from "@/lib/computed";
 import { ComputedContext } from "./computed-context";
 import { useLinked } from "./use-linked";
@@ -251,11 +256,11 @@ export function BoardView({ initial }: { initial: BoardData }) {
     const removed = api.withSubitems(ids);
     const gone = new Set(removed.map((i) => i.id));
     const links = api.dependencies.filter((d) => gone.has(d.item_id) || gone.has(d.depends_on));
-    void api.deleteItems(ids).then((ok) => {
-      if (ok)
-        toast(`Deleted ${ids.length} ${ids.length === 1 ? "item" : "items"}`, {
+    void api.deleteItems(ids).then((trashId) => {
+      if (trashId)
+        toast(`Moved ${ids.length} ${ids.length === 1 ? "item" : "items"} to the trash`, {
           label: "Undo",
-          run: () => void api.restoreItems(removed, links),
+          run: () => void api.restoreItems(trashId, removed, links),
         });
     });
     setSelected(new Set());
@@ -263,7 +268,9 @@ export function BoardView({ initial }: { initial: BoardData }) {
 
   return (
     <ComputedContext.Provider value={computedData}>
+    <ReadOnlyContext.Provider value={api.readOnly}>
     <div className="flex h-full flex-col">
+      {board.archived_at && <ArchivedBanner boardId={board.id} canManage={initial.canManage} />}
       <BoardHeader
         name={board.name}
         description={board.description}
@@ -276,6 +283,10 @@ export function BoardView({ initial }: { initial: BoardData }) {
         workspace={initial.workspace}
         me={initial.me}
         myRole={initial.myRole}
+        readOnly={api.readOnly}
+        canManage={initial.canManage}
+        isPrivate={board.private}
+        archived={Boolean(board.archived_at)}
         viewers={api.viewers}
         onAutomate={() => setAutomating(true)}
         onImport={() => setImporting(true)}
@@ -289,7 +300,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
       {/* Toolbar */}
       {view !== "form" && (
       <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper px-4 md:px-8 py-2.5">
-        <NewItemButton label={board.item_label} onNewItem={newItem} onNewGroup={() => newGroup(true)} />
+        {!api.readOnly && <NewItemButton label={board.item_label} onNewItem={newItem} onNewGroup={() => newGroup(true)} />}
         <label className="ml-2 flex items-center gap-2 rounded-md border border-transparent px-2 py-1 text-sm hover:border-line focus-within:border-ink">
           <Search size={15} className="text-grey" />
           <input
@@ -369,7 +380,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
                 selected={liveSelected}
                 onToggle={toggle}
                 onToggleMany={toggleMany}
-                dragDisabled={filtering || comparator !== null}
+                dragDisabled={filtering || comparator !== null || api.readOnly}
                 isFirst={i === 0}
                 isLast={i === visibleGroups.length - 1}
                 newGroupId={newGroupId}
@@ -390,7 +401,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
             <p className="py-16 text-center text-grey">Nothing on this board matches your filters.</p>
           )}
 
-          {!filtering && (
+          {!filtering && !api.readOnly && (
             <button
               type="button"
               onClick={() => newGroup(false)}
@@ -402,7 +413,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
         </div>
       )}
 
-      {view === "table" && liveSelected.size > 0 && (
+      {view === "table" && liveSelected.size > 0 && !api.readOnly && (
         <SelectionBar
           count={liveSelected.size}
           groups={groups}
@@ -433,7 +444,39 @@ export function BoardView({ initial }: { initial: BoardData }) {
         />
       )}
     </div>
+    </ReadOnlyContext.Provider>
     </ComputedContext.Provider>
+  );
+}
+
+function ArchivedBanner({ boardId, canManage }: { boardId: string; canManage: boolean }) {
+  const [pending, startTransition] = useTransition();
+  const toast = useToast();
+  const router = useRouter();
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-3 border-b border-line bg-ochre-tint px-4 py-2.5 text-sm md:px-8">
+      <Archive size={16} className="shrink-0" />
+      <span className="flex-1">This board is archived. It can be read but not changed.</span>
+      {canManage && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            startTransition(async () => {
+              const res = await setBoardArchived(boardId, false);
+              if (res.error) toast(res.error);
+              else {
+                toast("Board restored");
+                router.refresh();
+              }
+            })
+          }
+          className="flex items-center gap-1.5 rounded-md border border-ink px-3 py-1 font-medium hover:bg-paper disabled:opacity-50"
+        >
+          <ArchiveRestore size={14} /> Restore board
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -451,6 +494,10 @@ function BoardHeader({
   workspace,
   me,
   myRole,
+  readOnly,
+  canManage,
+  isPrivate,
+  archived,
   viewers,
   onAutomate,
   onImport,
@@ -467,6 +514,10 @@ function BoardHeader({
   workspace: { id: string; name: string } | null;
   me: Member;
   myRole: Role;
+  readOnly: boolean;
+  canManage: boolean;
+  isPrivate: boolean;
+  archived: boolean;
   viewers: Member[];
   onAutomate: () => void;
   onImport: () => void;
@@ -479,8 +530,22 @@ function BoardHeader({
   const [pending, startTransition] = useTransition();
   const anchor = useRef<HTMLButtonElement>(null);
   const toast = useToast();
-  const guest = myRole === "guest";
-  const canInvite = myRole === "owner" || myRole === "admin";
+  const router = useRouter();
+  const canInvite = myRole === "owner" || myRole === "admin" || (isPrivate && canManage);
+  // Copying needs a seat in the workspace that can create boards.
+  const canDuplicate = myRole === "owner" || myRole === "admin" || myRole === "member";
+
+  function run(action: () => Promise<{ error?: string } | undefined>, done: string) {
+    setMenu(false);
+    startTransition(async () => {
+      const res = await action();
+      if (res?.error) toast(res.error);
+      else {
+        toast(done);
+        router.refresh();
+      }
+    });
+  }
 
   return (
     <header className="relative bg-paper px-4 pt-5 md:px-8">
@@ -496,7 +561,7 @@ function BoardHeader({
             <span className="ml-2 hidden text-xs text-grey sm:inline">viewing now</span>
           </div>
         )}
-        {!guest && (
+        {!readOnly && (
           <button
             type="button"
             onClick={onAutomate}
@@ -518,7 +583,7 @@ function BoardHeader({
       {members && (
         <MembersDialog
           workspace={workspace}
-          board={{ id: boardId, name }}
+          board={{ id: boardId, name, private: isPrivate, canManage }}
           myRole={myRole}
           meId={me.id}
           onClose={() => setMembers(false)}
@@ -527,6 +592,11 @@ function BoardHeader({
       {duplicating && <DuplicateBoardDialog boardId={boardId} name={name} onClose={() => setDuplicating(false)} />}
       <p className="text-sm text-grey">{workspaceName}</p>
       <div className="-ml-1.5 mt-0.5 flex items-center gap-2">
+        {isPrivate && (
+          <span title="Private board: only the people on it can see it" className="pl-1.5 text-grey">
+            <Lock size={18} aria-label="Private board" />
+          </span>
+        )}
         <EditableText
           value={name}
           onSave={onRename}
@@ -544,7 +614,7 @@ function BoardHeader({
           <MoreHorizontal size={18} />
         </button>
         <Popover anchorRef={anchor} open={menu} onClose={() => setMenu(false)} className="w-52 p-1.5">
-          {!guest && (
+          {canDuplicate && (
             <MenuItem
               icon={<CopyPlus size={14} />}
               onClick={() => {
@@ -555,15 +625,17 @@ function BoardHeader({
               Duplicate board
             </MenuItem>
           )}
-          <MenuItem
-            icon={<Upload size={14} />}
-            onClick={() => {
-              setMenu(false);
-              onImport();
-            }}
-          >
-            Import from CSV or Excel
-          </MenuItem>
+          {!readOnly && (
+            <MenuItem
+              icon={<Upload size={14} />}
+              onClick={() => {
+                setMenu(false);
+                onImport();
+              }}
+            >
+              Import from CSV or Excel
+            </MenuItem>
+          )}
           <MenuItem
             icon={<Download size={14} />}
             onClick={() => {
@@ -573,22 +645,58 @@ function BoardHeader({
           >
             Export to CSV
           </MenuItem>
-          {!guest && <MenuDivider />}
-          {!guest && (
-          <MenuItem
-            danger
-            icon={<Trash2 size={14} />}
-            onClick={async () => {
-              setMenu(false);
-              if (!(await ask({ title: `Delete "${name}"?`, message: "Everything on the board will be removed, including its files. This can't be undone.", confirmLabel: "Delete board" }))) return;
-              startTransition(async () => {
-                const res = await deleteBoard(boardId);
-                if (res?.error) toast(res.error);
-              });
-            }}
-          >
-            {pending ? "Deleting…" : "Delete board"}
-          </MenuItem>
+          {canManage && <MenuDivider />}
+          {canManage && (
+            <MenuItem
+              icon={isPrivate ? <LockOpen size={14} /> : <Lock size={14} />}
+              onClick={async () => {
+                setMenu(false);
+                if (
+                  !isPrivate &&
+                  !(await ask({
+                    title: `Make "${name}" private?`,
+                    message:
+                      "Only owners, admins, you and people you add from Invite will see it. Everyone else in the workspace loses access.",
+                    confirmLabel: "Make private",
+                  }))
+                )
+                  return;
+                run(() => setBoardPrivate(boardId, !isPrivate), isPrivate ? "Everyone in the workspace can see this board" : "Board is now private");
+              }}
+            >
+              {isPrivate ? "Make visible to workspace" : "Make private"}
+            </MenuItem>
+          )}
+          {canManage && (
+            <MenuItem
+              icon={archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+              onClick={() => run(() => setBoardArchived(boardId, !archived), archived ? "Board restored" : "Board archived")}
+            >
+              {archived ? "Restore from archive" : "Archive board"}
+            </MenuItem>
+          )}
+          {canManage && (
+            <MenuItem
+              danger
+              icon={<Trash2 size={14} />}
+              onClick={async () => {
+                setMenu(false);
+                if (
+                  !(await ask({
+                    title: `Move "${name}" to the trash?`,
+                    message: "You can restore it from Trash for 30 days. After that it's deleted for good, with its files.",
+                    confirmLabel: "Move to trash",
+                  }))
+                )
+                  return;
+                startTransition(async () => {
+                  const res = await deleteBoard(boardId);
+                  if (res?.error) toast(res.error);
+                });
+              }}
+            >
+              {pending ? "Working…" : "Move to trash"}
+            </MenuItem>
           )}
         </Popover>
       </div>

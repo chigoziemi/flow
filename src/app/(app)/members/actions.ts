@@ -57,11 +57,11 @@ async function findOrInvite(
 export async function inviteMembers(
   workspaceId: string,
   rawEmails: string,
-  role: "member" | "admin",
+  role: "member" | "admin" | "viewer",
 ): Promise<{ error: string } | { results: InviteResult[] }> {
   const me = await myRole(workspaceId);
-  if (!me || me.role === "member") return { error: "Only workspace owners and admins can invite people." };
-  if (role !== "member" && role !== "admin") return { error: "Choose a role." };
+  if (!me || (me.role !== "owner" && me.role !== "admin")) return { error: "Only workspace owners and admins can invite people." };
+  if (role !== "member" && role !== "admin" && role !== "viewer") return { error: "Choose a role." };
 
   const parsed = parseEmails(rawEmails);
   if ("error" in parsed) return parsed;
@@ -108,17 +108,27 @@ export async function inviteMembers(
 }
 
 /**
- * Invites people to one board as guests: they can see and edit that board and
- * nothing else in the workspace. Workspace owners and admins only.
+ * Adds people to one board. People outside the workspace become guests: they see
+ * that board and nothing else (owners and admins only). On a private board,
+ * workspace members can be added too, by its owners, admins or creator.
  */
 export async function inviteGuests(
   boardId: string,
   rawEmails: string,
+  canEdit = true,
 ): Promise<{ error: string } | { results: InviteResult[] }> {
   const supabase = await createClient();
-  const { data: board } = await supabase.from("boards").select("workspace_id").eq("id", boardId).maybeSingle();
+  const { data: board } = await supabase
+    .from("boards")
+    .select("workspace_id, private, created_by")
+    .eq("id", boardId)
+    .maybeSingle();
   const me = board ? await myRole(board.workspace_id) : null;
-  if (!board || !me || me.role === "member") return { error: "Only workspace owners and admins can invite guests." };
+  const isAdmin = me?.role === "owner" || me?.role === "admin";
+  const isCreator = Boolean(me && me.role !== "viewer" && board?.created_by === me.userId);
+  if (!board || !me || !(isAdmin || (board.private && isCreator))) {
+    return { error: "Only workspace owners and admins can invite guests." };
+  }
 
   const parsed = parseEmails(rawEmails);
   if ("error" in parsed) return parsed;
@@ -139,12 +149,19 @@ export async function inviteGuests(
       admin.from("workspace_members").select("role").eq("workspace_id", board.workspace_id).eq("user_id", userId).maybeSingle(),
       admin.from("board_guests").select("user_id").eq("board_id", boardId).eq("user_id", userId).maybeSingle(),
     ]);
-    if (member || guest) {
+    // Members already see every board that isn't private.
+    if (guest || (member && !board.private)) {
       results.push({ email, status: "already" });
       continue;
     }
+    if (!member && !isAdmin) {
+      results.push({ email, status: "error", message: "isn't in this workspace. Ask an owner or admin to invite them." });
+      continue;
+    }
 
-    const added = await admin.from("board_guests").insert({ board_id: boardId, user_id: userId, invited_by: me.userId });
+    const added = await admin
+      .from("board_guests")
+      .insert({ board_id: boardId, user_id: userId, invited_by: me.userId, can_edit: canEdit });
     if (added.error) {
       results.push({ email, status: "error", message: added.error.message });
       continue;
@@ -162,7 +179,25 @@ export async function inviteGuests(
   return { results };
 }
 
-/** Takes a guest off a board (owners and admins), or lets a guest leave it. */
+/** Changes a workspace member's role (owners and admins; never the owner's). */
+export async function setMemberRole(workspaceId: string, userId: string, role: "admin" | "member" | "viewer") {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_member_role", { p_workspace: workspaceId, p_user: userId, p_role: role });
+  if (error) return { error: error.message === "not_allowed" ? "Only owners and admins can change roles." : error.message };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Lets someone added to a board edit it, or only view it. */
+export async function setBoardAccess(boardId: string, userId: string, canEdit: boolean) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_board_access", { p_board: boardId, p_user: userId, p_can_edit: canEdit });
+  if (error) return { error: error.message === "not_allowed" ? "You can't change who edits this board." : error.message };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Takes someone off a board (its managers), or lets them leave it. */
 export async function removeGuest(boardId: string, userId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase

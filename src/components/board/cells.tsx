@@ -12,6 +12,7 @@ import { asFiles, asPeople, displayLink, EMAIL_RE, formatBytes, normalizeLink } 
 import { useToast } from "../ui/toast";
 import { useConfirm } from "../ui/confirm";
 import { ConnectCell, FormulaCell, MirrorCell, TimeCell } from "./computed-cells";
+import { useReadOnly } from "../ui/read-only";
 
 type Value = ItemData[string] | undefined;
 
@@ -27,6 +28,18 @@ type CellProps = {
 };
 
 export function Cell(props: CellProps) {
+  // On a board you can only view, cells show their value but can't be opened for editing.
+  if (useReadOnly()) {
+    return (
+      <div inert className="h-full">
+        <CellByType {...props} />
+      </div>
+    );
+  }
+  return <CellByType {...props} />;
+}
+
+function CellByType(props: CellProps) {
   switch (props.column.type) {
     case "status":
       return <StatusCell {...props} />;

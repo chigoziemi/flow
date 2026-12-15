@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { TEMPLATES } from "@/lib/templates";
@@ -64,34 +65,69 @@ export async function deleteWorkspace(id: string) {
     .eq("user_id", claims?.claims?.sub ?? "")
     .maybeSingle();
   if (me?.role !== "owner") return { error: "Only the workspace owner can delete it." };
-  const { data: boards } = await supabase.from("boards").select("id").eq("workspace_id", id);
-  for (const b of boards ?? []) await removeBoardFiles(supabase, b.id);
+  // Trashed boards are hidden from the owner's own session, so list files with the service key when there is one.
+  const admin = createAdminClient();
+  const { data: boards } = await (admin ?? supabase).from("boards").select("id").eq("workspace_id", id);
+  for (const b of boards ?? []) await removeBoardFiles((admin ?? supabase) as Supabase, b.id);
   const { error } = await supabase.from("workspaces").delete().eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   redirect("/home");
 }
 
+/** Turns the database's short error codes into sentences. */
+function explain(message: string) {
+  if (message === "not_allowed") return "You don't have permission to do that.";
+  if (message === "not_found") return "It's already gone.";
+  if (message === "last_group") return "A board needs at least one group.";
+  return message;
+}
+
+/** Moves a board to the trash (owners, admins and its creator); it can be restored for 30 days. */
 export async function deleteBoard(id: string) {
   const supabase = await createClient();
-  // Only members of the board's workspace may delete it. Guests can reach its files,
-  // so check before removing them rather than relying on the delete failing.
-  const { data: claims } = await supabase.auth.getClaims();
-  const { data: board } = await supabase.from("boards").select("workspace_id").eq("id", id).maybeSingle();
-  const { data: member } = board
-    ? await supabase
-        .from("workspace_members")
-        .select("role")
-        .eq("workspace_id", board.workspace_id)
-        .eq("user_id", claims?.claims?.sub ?? "")
-        .maybeSingle()
-    : { data: null };
-  if (!member) return { error: "Only members of this board's workspace can delete it." };
-  await removeBoardFiles(supabase, id);
-  const { error } = await supabase.from("boards").delete().eq("id", id);
-  if (error) return { error: error.message };
+  const { error } = await supabase.rpc("trash_board", { p_board: id });
+  if (error) return { error: explain(error.message) };
   revalidatePath("/", "layout");
   redirect("/home");
+}
+
+export async function setBoardArchived(id: string, archived: boolean) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_board_archived", { p_board: id, p_archived: archived });
+  if (error) return { error: explain(error.message) };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function setBoardPrivate(id: string, isPrivate: boolean) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_board_private", { p_board: id, p_private: isPrivate });
+  if (error) return { error: explain(error.message) };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Puts a trash entry back. Returns the board it belongs to. */
+export async function restoreTrash(id: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("restore_trash", { p_id: id });
+  if (error) return { error: explain(error.message) };
+  revalidatePath("/", "layout");
+  return { boardId: data };
+}
+
+/** Deletes a trash entry for good, with its uploaded files. */
+export async function purgeTrash(id: string) {
+  const supabase = await createClient();
+  const { data: paths, error } = await supabase.rpc("purge_trash", { p_id: id });
+  if (error) return { error: explain(error.message) };
+  // The rows are gone, so the person's own session may no longer reach the files.
+  const storage = (createAdminClient() ?? supabase).storage.from("board-files");
+  const files = paths ?? [];
+  for (let i = 0; i < files.length; i += 1000) await storage.remove(files.slice(i, i + 1000));
+  revalidatePath("/", "layout");
+  return {};
 }
 
 /** Copies a board's columns, groups, views and automations, and optionally its items (not their files). */

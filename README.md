@@ -25,14 +25,26 @@ npm run dev
 - **Data model** (`supabase/migrations`): `workspaces` → `boards` → `groups` + `board_columns`;
   `items` belong to a group and keep their cell values in `items.data` (JSON keyed by column id),
   so adding a column never needs a schema change. Rows are ordered by fractional `position`.
-- **Security**: every table has row-level security. Access is "member of the board's workspace, or
-  a guest of that board", checked by helper functions in the `private` schema (not exposed through
-  the API). Updates to boards, items, groups, columns and forms are granted column by column, so
+- **Security**: every table has row-level security. `private.user_board_access(user, board)` answers
+  `edit`, `view` or nothing, and every policy goes through it (`can_access_board` to read,
+  `can_edit_board` to write). Viewers (a workspace role), guests set to "Can view" and everyone on
+  an archived board get `view`. A private board is seen only by owners, admins, its creator and the
+  people added to it (rows in `board_guests`, which holds both guests and members added to a
+  private board). The helpers live in the `private` schema (not exposed through the API). The
+  boards read policy checks the row's own columns, because `insert … returning` can't look the new
+  board up by id. Updates to boards, items, groups, columns and forms are granted column by column, so
   nobody (guests included) can move a board or item to another workspace or board.
 - **Guests** (`board_guests`): owners and admins invite someone to one board from the board's
   Invite dialog. Guests see and edit that board only, never the workspace, its other boards or
   dashboards. `board_people()` lists a board's members and guests; boards shared with you appear
   under "Shared with me".
+- **Trash and archive**: deleting an item, group or board sets `deleted_at` (through
+  `trash_items` / `trash_group` / `trash_board`) and adds a `trash` row. Row-level security hides
+  anything with `deleted_at`, so ordinary queries never see it. Open boards drop trashed rows
+  when the `trash` insert arrives over realtime. `restore_trash` puts things back;
+  `purge_trash` and the daily `/api/cron/trash` job (03:30 UTC, entries older than 30 days) delete
+  for good and remove the files. Archived boards (`archived_at`) leave the sidebar and turn
+  read-only; `/trash` and `/archive` list both.
 - **Subitems and dependencies**: a subitem is an item with `parent_id` (one level, same group as
   its parent, enforced by triggers). Kanban, Calendar, Timeline and dashboards show top-level
   items only. `item_dependencies` records "item waits on item" (same board, loops refused); the
@@ -99,6 +111,8 @@ npm run dev
 6. **Teams** (done): subitems, board guests, item dependencies with Timeline arrows, daily email
    digest.
 7. **Data** (done): CSV/Excel import, Formula, Connect boards, Mirror and Time tracking columns.
+8. **Safety and control** (done): trash with 30-day restore, archived boards, view-only members and
+   guests, private boards.
 
 ## Supabase settings to check before going live
 

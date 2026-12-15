@@ -40,7 +40,7 @@ export function ItemRelated({ api, item, onOpenItem }: { api: BoardApi; item: It
           {subitems.map((s) => (
             <ItemLine key={s.id} api={api} item={s} onOpen={onOpenItem} />
           ))}
-          <AddSubitem onAdd={(name) => api.addSubitem(item.id, name)} itemName={item.name} />
+          {!api.readOnly && <AddSubitem onAdd={(name) => api.addSubitem(item.id, name)} itemName={item.name} />}
         </Section>
       )}
 
@@ -55,11 +55,11 @@ export function ItemRelated({ api, item, onOpenItem }: { api: BoardApi; item: It
             api={api}
             item={w}
             onOpen={onOpenItem}
-            onRemove={() => void api.removeDependency(item.id, w.id)}
+            onRemove={api.readOnly ? undefined : () => void api.removeDependency(item.id, w.id)}
             removeLabel={`Stop waiting on ${w.name}`}
           />
         ))}
-        {choices.length > 0 && (
+        {choices.length > 0 && !api.readOnly && (
           <select
             value=""
             onChange={(e) => {
