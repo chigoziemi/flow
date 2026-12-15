@@ -18,6 +18,7 @@ import {
   ChartGantt,
   ChevronDown,
   CircleUserRound,
+  FileInput,
   Copy,
   FolderInput,
   MoreHorizontal,
@@ -28,6 +29,7 @@ import {
   Trash2,
   UserPlus,
   X,
+  Zap,
 } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -47,14 +49,18 @@ import { fieldsFor, isActive, makeComparator, matches, type FilterRule, type Sor
 import { DragPreview, GroupSection } from "./group-section";
 import { KanbanView } from "./kanban-view";
 import { TimelineView } from "./timeline-view";
+import { FormView } from "./form-view";
+import { AutomationsDialog } from "./automations-dialog";
 import { ItemPanel } from "./item-panel";
 import { useBoard } from "./use-board";
+import { asPeople } from "@/lib/values";
 
 const VIEWS: { id: ViewKind; label: string; icon: typeof Table2 }[] = [
   { id: "table", label: "Main table", icon: Table2 },
   { id: "kanban", label: "Kanban", icon: SquareKanban },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "timeline", label: "Timeline", icon: ChartGantt },
+  { id: "form", label: "Form", icon: FileInput },
 ];
 
 export function BoardView({ initial }: { initial: BoardData }) {
@@ -69,6 +75,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
   const [sorts, setSorts] = useState<SortRule[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [newGroupId, setNewGroupId] = useState<string | null>(null);
+  const [automating, setAutomating] = useState(false);
 
   useEffect(() => {
     document.title = `${board.name} · Flow`;
@@ -104,9 +111,9 @@ export function BoardView({ initial }: { initial: BoardData }) {
     if (!filtering && !comparator) return itemsByGroup;
     const q = query.trim().toLowerCase();
     const personCols = columns.filter((c) => c.type === "person").map((c) => c.id);
-    const textCols = columns.filter((c) => c.type === "text").map((c) => c.id);
+    const textCols = columns.filter((c) => c.type === "text" || c.type === "email" || c.type === "link").map((c) => c.id);
     const match = (it: Item) => {
-      if (person && !personCols.some((id) => Array.isArray(it.data[id]) && (it.data[id] as string[]).includes(person)))
+      if (person && !personCols.some((id) => asPeople(it.data[id]).includes(person)))
         return false;
       if (!activeRules.every((r) => matches(it, r, fields.find((f) => f.id === r.field)))) return false;
       if (!q) return true;
@@ -246,9 +253,12 @@ export function BoardView({ initial }: { initial: BoardData }) {
         me={initial.me}
         myRole={initial.myRole}
         viewers={api.viewers}
+        onAutomate={() => setAutomating(true)}
       />
+      {automating && <AutomationsDialog api={api} members={members} onClose={() => setAutomating(false)} />}
 
       {/* Toolbar */}
+      {view !== "form" && (
       <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper px-8 py-2.5">
         <NewItemButton label={board.item_label} onNewItem={newItem} onNewGroup={() => newGroup(true)} />
         <label className="ml-2 flex items-center gap-2 rounded-md border border-transparent px-2 py-1 text-sm hover:border-line focus-within:border-ink">
@@ -286,8 +296,14 @@ export function BoardView({ initial }: { initial: BoardData }) {
           </span>
         )}
       </div>
+      )}
 
       {/* Views */}
+      {view === "form" && (
+        <div className="min-h-0 flex-1">
+          <FormView api={api} />
+        </div>
+      )}
       {view === "kanban" && (
         <div className="min-h-0 flex-1">
           <KanbanView api={api} items={visibleItems} members={members} onOpenItem={openItemPanel} />
@@ -405,6 +421,7 @@ function BoardHeader({
   me,
   myRole,
   viewers,
+  onAutomate,
 }: {
   name: string;
   description: string | null;
@@ -418,6 +435,7 @@ function BoardHeader({
   me: Member;
   myRole: Role;
   viewers: Member[];
+  onAutomate: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const [members, setMembers] = useState(false);
@@ -439,6 +457,13 @@ function BoardHeader({
             <span className="ml-2 text-xs text-grey">viewing now</span>
           </div>
         )}
+        <button
+          type="button"
+          onClick={onAutomate}
+          className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-wash"
+        >
+          <Zap size={15} /> Automate
+        </button>
         <button
           type="button"
           onClick={() => setMembers(true)}

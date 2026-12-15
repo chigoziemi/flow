@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { MessageCircle, MoreHorizontal, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
 import { deserialize, parts } from "@/lib/mentions";
@@ -13,7 +13,10 @@ import { EditableText } from "../ui/editable-text";
 import { MentionInput, type MentionInputHandle } from "../ui/mention-input";
 import { MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
+import { FileList } from "./cells";
 import type { BoardApi } from "./use-board";
+import { asFiles } from "@/lib/values";
+import { fileUrls, isImage } from "@/lib/files";
 
 const SELECT = "*, author:profiles(id, full_name, email, avatar_color)";
 
@@ -40,6 +43,10 @@ export function ItemPanel({
   const composer = useRef<MentionInputHandle>(null);
   const toast = useToast();
   const { trackUpdate } = api;
+  const [tab, setTab] = useState<"updates" | "files">("updates");
+  const fileCount = api.columns
+    .filter((c) => c.type === "file")
+    .reduce((n, c) => n + asFiles(item.data[c.id]).length, 0);
 
   const upsert = useCallback((u: ItemUpdate) => {
     setUpdates((list) => {
@@ -171,15 +178,23 @@ export function ItemPanel({
               <X size={20} />
             </button>
           </div>
-          <nav className="mt-3 flex text-sm" aria-label="Item sections">
-            <span className="flex items-center gap-1.5 border-b-2 border-ink px-2 pb-2 font-medium">
+          <nav className="mt-3 flex gap-1 text-sm" aria-label="Item sections">
+            <PanelTab active={tab === "updates"} onClick={() => setTab("updates")}>
               <MessageCircle size={15} /> Updates
               {updates && updates.length > 0 && <span className="text-grey">/ {updates.length}</span>}
-            </span>
+            </PanelTab>
+            <PanelTab active={tab === "files"} onClick={() => setTab("files")}>
+              <Paperclip size={15} /> Files
+              {fileCount > 0 && <span className="text-grey">/ {fileCount}</span>}
+            </PanelTab>
           </nav>
         </header>
 
         <div className="scroll-quiet flex-1 overflow-y-auto px-6 py-5">
+          {tab === "files" ? (
+            <ItemFiles api={api} item={item} />
+          ) : (
+          <>
           <MentionInput
             ref={composer}
             members={members}
@@ -212,6 +227,8 @@ export function ItemPanel({
               />
             ))}
           </div>
+          </>
+          )}
         </div>
       </aside>
     </>
@@ -347,5 +364,82 @@ export function UpdateBody({ body }: { body: string }) {
         ),
       )}
     </p>
+  );
+}
+
+function PanelTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex items-center gap-1.5 border-b-2 px-2 pb-2 ${active ? "border-ink font-medium" : "border-transparent text-grey hover:text-ink"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Every Files column of the item, with image previews. */
+function ItemFiles({ api, item }: { api: BoardApi; item: Item }) {
+  const columns = api.columns.filter((c) => c.type === "file");
+  const images = columns.flatMap((c) => asFiles(item.data[c.id])).filter(isImage);
+  const imageKey = images.map((f) => f.path).join("|");
+  const [urls, setUrls] = useState<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    let cancelled = false;
+    void fileUrls(imageKey ? imageKey.split("|") : []).then((m) => {
+      if (!cancelled) setUrls(m);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [imageKey]);
+
+  if (columns.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center">
+        <p className="font-serif text-lg">No Files column yet</p>
+        <p className="mt-1 text-sm text-grey">Add one to attach documents and images to every {api.board.item_label.toLowerCase()}.</p>
+        <button
+          type="button"
+          onClick={() => api.addColumn("file", "Files")}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-black px-3 py-1.5 text-sm font-medium text-cream hover:opacity-90"
+        >
+          <Plus size={15} /> Add a Files column
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {images.length > 0 && (
+        <div className="grid grid-cols-3 gap-2">
+          {images.map((f) =>
+            urls.get(f.path) ? (
+              <a key={f.path} href={urls.get(f.path)} target="_blank" rel="noopener noreferrer" title={f.name}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL */}
+                <img src={urls.get(f.path)} alt={f.name} className="aspect-square w-full rounded-md border border-line object-cover" />
+              </a>
+            ) : (
+              <div key={f.path} className="aspect-square animate-pulse rounded-md bg-wash" />
+            ),
+          )}
+        </div>
+      )}
+      {columns.map((c) => (
+        <section key={c.id}>
+          {columns.length > 1 && <h3 className="mb-2 text-sm font-medium">{c.title}</h3>}
+          <FileList
+            files={asFiles(item.data[c.id])}
+            boardId={item.board_id}
+            itemId={item.id}
+            onChange={(v) => void api.setValue(item.id, c.id, v)}
+          />
+        </section>
+      ))}
+    </div>
   );
 }

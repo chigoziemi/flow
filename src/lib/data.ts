@@ -1,11 +1,12 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "./supabase/server";
-import type { Board, Column, Group, Item, Member, Profile, Role, Workspace } from "./types";
+import type { Board, Column, Dashboard, Group, Item, Member, Profile, Role, Workspace } from "./types";
 import { byPosition } from "./position";
 
 export type WorkspaceWithBoards = Workspace & {
   boards: Pick<Board, "id" | "name" | "position">[];
+  dashboards: { id: string; name: string; position: number }[];
   /** The signed-in person's role here. */
   role: Role;
   memberCount: number;
@@ -25,7 +26,7 @@ export const getShell = cache(async () => {
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase
       .from("workspaces")
-      .select("*, boards(id, name, position), workspace_members(user_id, role)")
+      .select("*, boards(id, name, position), dashboards(id, name, position), workspace_members(user_id, role)")
       .order("created_at"),
   ]);
 
@@ -35,6 +36,7 @@ export const getShell = cache(async () => {
       .map(({ workspace_members: members, ...w }) => ({
         ...w,
         boards: [...w.boards].sort(byPosition),
+        dashboards: [...w.dashboards].sort(byPosition),
         role: members.find((m) => m.user_id === userId)?.role,
         memberCount: members.length,
       }))
@@ -98,5 +100,54 @@ export async function getBoard(boardId: string): Promise<BoardData | null> {
     me,
     myRole,
     updateIndex: (updates.data ?? []).map((u) => [u.id, u.item_id] as [string, string]),
+  };
+}
+
+export type DashboardData = {
+  dashboard: Dashboard;
+  workspace: Pick<Workspace, "id" | "name">;
+  boards: { board: Pick<Board, "id" | "name" | "item_label">; columns: Column[]; groups: Group[]; items: Item[] }[];
+  members: Member[];
+};
+
+/** A dashboard plus every board of its workspace (widgets pick which ones to read). */
+export async function getDashboard(dashboardId: string): Promise<DashboardData | null> {
+  const supabase = await createClient();
+  const { data: dashboard } = await supabase
+    .from("dashboards")
+    .select("*, workspaces(id, name)")
+    .eq("id", dashboardId)
+    .maybeSingle();
+  if (!dashboard) return null;
+
+  const wsId = dashboard.workspace_id;
+  const { data: boards } = await supabase
+    .from("boards")
+    .select("id, name, item_label, position")
+    .eq("workspace_id", wsId)
+    .order("position");
+  const ids = (boards ?? []).map((b) => b.id);
+  const [columns, groups, items, memberRows] = await Promise.all([
+    ids.length ? supabase.from("board_columns").select("*").in("board_id", ids).order("position") : { data: [] },
+    ids.length ? supabase.from("groups").select("*").in("board_id", ids).order("position") : { data: [] },
+    ids.length ? supabase.from("items").select("*").in("board_id", ids).order("position") : { data: [] },
+    supabase.from("workspace_members").select("user_id").eq("workspace_id", wsId),
+  ]);
+  const memberIds = (memberRows.data ?? []).map((m) => m.user_id);
+  const { data: members } = memberIds.length
+    ? await supabase.from("profiles").select("id, full_name, email, avatar_color").in("id", memberIds)
+    : { data: [] };
+
+  const { workspaces, ...row } = dashboard;
+  return {
+    dashboard: row as Dashboard,
+    workspace: workspaces,
+    boards: (boards ?? []).map((b) => ({
+      board: b,
+      columns: ((columns.data ?? []) as Column[]).filter((c) => c.board_id === b.id),
+      groups: (groups.data ?? []).filter((g) => g.board_id === b.id),
+      items: ((items.data ?? []) as Item[]).filter((i) => i.board_id === b.id),
+    })),
+    members: members ?? [],
   };
 }

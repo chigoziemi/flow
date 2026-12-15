@@ -1,6 +1,7 @@
 import { addDays, isIsoDate, startOfWeek, todayIso } from "@/lib/dates";
 import type { Column, ColumnType, Group, Item, Member } from "@/lib/types";
 import { asTimeline } from "./cells";
+import { asFiles, asPeople } from "@/lib/values";
 
 /** A filter or sort can target a column, the item name, or the item's group. */
 export type FieldType = ColumnType | "name" | "group";
@@ -78,6 +79,12 @@ export const CONDITIONS: Record<FieldType, [Condition, string, ValueKind][]> = {
     ["checked", "is checked", "none"],
     ["unchecked", "is not checked", "none"],
   ],
+  email: [["contains", "contains", "text"], ["not_contains", "doesn't contain", "text"], ...EMPTY],
+  link: [["contains", "contains", "text"], ["not_contains", "doesn't contain", "text"], ...EMPTY],
+  file: [
+    ["not_empty", "has files", "none"],
+    ["empty", "has no files", "none"],
+  ],
 };
 
 export function fieldsFor(columns: Column[], itemLabel: string): Field[] {
@@ -119,7 +126,9 @@ export function matches(item: Item, rule: FilterRule, field: Field | undefined):
 
   switch (field.type) {
     case "name":
-    case "text": {
+    case "text":
+    case "email":
+    case "link": {
       const has = String(raw ?? "").toLowerCase().includes(v.toLowerCase());
       return rule.cond === "contains" ? has : !has;
     }
@@ -127,7 +136,7 @@ export function matches(item: Item, rule: FilterRule, field: Field | undefined):
     case "group":
       return rule.cond === "is" ? raw === v : raw !== v;
     case "person": {
-      const has = Array.isArray(raw) && raw.includes(v);
+      const has = asPeople(raw).includes(v);
       return rule.cond === "is" ? has : !has;
     }
     case "checkbox":
@@ -158,6 +167,8 @@ export function matches(item: Item, rule: FilterRule, field: Field | undefined):
       if (rule.cond === "before") return r.to < v;
       return r.from > v;
     }
+    case "file":
+      return true;
   }
 }
 
@@ -167,6 +178,8 @@ function sortKey(item: Item, field: Field, members: Member[], groups: Group[]): 
   switch (field.type) {
     case "name":
     case "text":
+    case "email":
+    case "link":
       return [isEmptyValue(raw), String(raw ?? "").toLowerCase()];
     case "group": {
       const g = groups.find((x) => x.id === raw);
@@ -177,7 +190,7 @@ function sortKey(item: Item, field: Field, members: Member[], groups: Group[]): 
       return [i < 0, i];
     }
     case "person": {
-      const first = Array.isArray(raw) ? members.find((m) => m.id === raw[0]) : undefined;
+      const first = members.find((m) => m.id === asPeople(raw)[0]);
       return [!first, (first?.full_name || first?.email || "").toLowerCase()];
     }
     case "date":
@@ -190,6 +203,10 @@ function sortKey(item: Item, field: Field, members: Member[], groups: Group[]): 
       return [typeof raw !== "number", typeof raw === "number" ? raw : 0];
     case "checkbox":
       return [false, raw === true ? 0 : 1];
+    case "file": {
+      const n = asFiles(raw).length;
+      return [n === 0, n];
+    }
   }
 }
 

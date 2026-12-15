@@ -1,12 +1,15 @@
 "use client";
 
-import { Check, CircleUserRound, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { Check, CircleUserRound, Download, FileText, Paperclip, Plus, Trash2, Upload, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { colorVar, LABEL_COLORS, onColor } from "@/lib/colors";
 import { addDays, daysBetween, formatDate, formatRange, isIsoDate, todayIso } from "@/lib/dates";
-import type { Column, ColumnSettings, ItemData, Member, StatusLabel, TimelineValue } from "@/lib/types";
+import type { Column, ColumnSettings, FileValue, ItemData, Member, StatusLabel, TimelineValue } from "@/lib/types";
 import { Avatar } from "../ui/avatar";
 import { Popover } from "../ui/popover";
+import { fileUrl, removeStoredFiles, uploadItemFile } from "@/lib/files";
+import { asFiles, asPeople, displayLink, EMAIL_RE, formatBytes, normalizeLink } from "@/lib/values";
+import { useToast } from "../ui/toast";
 
 type Value = ItemData[string] | undefined;
 
@@ -16,6 +19,9 @@ type CellProps = {
   onChange: (value: ItemData[string]) => void;
   members: Member[];
   onUpdateSettings: (settings: ColumnSettings) => void;
+  /** Needed by Files cells, which upload under <board>/<item>/. */
+  boardId?: string;
+  itemId?: string;
 };
 
 export function Cell(props: CellProps) {
@@ -32,6 +38,12 @@ export function Cell(props: CellProps) {
       return <CheckboxCell {...props} />;
     case "timeline":
       return <TimelineCell {...props} />;
+    case "file":
+      return <FileCell {...props} />;
+    case "email":
+      return <EmailCell {...props} />;
+    case "link":
+      return <LinkCell {...props} />;
     default:
       return <TextCell {...props} />;
   }
@@ -218,7 +230,7 @@ function PersonCell({ value, onChange, members }: CellProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const anchor = useRef<HTMLButtonElement>(null);
-  const ids = Array.isArray(value) ? value : [];
+  const ids = asPeople(value);
   const assigned = ids.map((id) => members.find((m) => m.id === id)).filter(Boolean) as Member[];
   const q = query.trim().toLowerCase();
   const filtered = members.filter(
@@ -562,6 +574,262 @@ function TimelineEditor({ range, onSave }: { range: TimelineValue | null; onSave
           className={input}
         />
       </label>
+    </div>
+  );
+}
+
+// ---------------- Email and link ----------------
+
+/** A text cell that validates on save and shows a clickable value. */
+function ValidatedTextCell({
+  value,
+  onChange,
+  parse,
+  href,
+  display,
+  invalidMessage,
+  inputType,
+}: CellProps & {
+  parse: (raw: string) => string | null;
+  href: (v: string) => string;
+  display: (v: string) => string;
+  invalidMessage: string;
+  inputType: "email" | "url";
+}) {
+  const [editing, setEditing] = useState(false);
+  const toast = useToast();
+  const text = typeof value === "string" ? value : "";
+
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        type={inputType}
+        defaultValue={text}
+        maxLength={2000}
+        onBlur={(e) => {
+          setEditing(false);
+          const raw = e.target.value.trim();
+          if (raw === text) return;
+          if (!raw) return onChange(null);
+          const next = parse(raw);
+          if (next) onChange(next);
+          else toast(invalidMessage);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          if (e.key === "Escape") setEditing(false);
+        }}
+        className="h-full w-full border border-ink bg-paper px-2 text-[13px] outline-none"
+      />
+    );
+  }
+  return (
+    <div className="group/vt flex h-full w-full items-center hover:bg-wash">
+      {text ? (
+        <a
+          href={href(text)}
+          target={inputType === "url" ? "_blank" : undefined}
+          rel="noopener noreferrer"
+          title={text}
+          className="min-w-0 flex-1 truncate px-2 text-[13px] text-link underline-offset-2 hover:underline"
+        >
+          {display(text)}
+        </a>
+      ) : (
+        <span className="flex-1" />
+      )}
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        aria-label={text ? "Edit" : "Add"}
+        className={`h-full shrink-0 px-2 text-grey ${text ? "opacity-0 group-hover/vt:opacity-100 focus:opacity-100" : "flex-1 text-left"}`}
+      >
+        {text ? <span className="text-xs">Edit</span> : ""}
+      </button>
+    </div>
+  );
+}
+
+function EmailCell(props: CellProps) {
+  return (
+    <ValidatedTextCell
+      {...props}
+      inputType="email"
+      parse={(raw) => (EMAIL_RE.test(raw) && raw.length <= 254 ? raw : null)}
+      href={(v) => `mailto:${v}`}
+      display={(v) => v}
+      invalidMessage="That doesn't look like an email address"
+    />
+  );
+}
+
+function LinkCell(props: CellProps) {
+  return (
+    <ValidatedTextCell
+      {...props}
+      inputType="url"
+      parse={normalizeLink}
+      href={(v) => v}
+      display={displayLink}
+      invalidMessage="That doesn't look like a web address"
+    />
+  );
+}
+
+// ---------------- Files ----------------
+
+function FileCell({ value, onChange, boardId, itemId }: CellProps) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const files = asFiles(value);
+
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label={files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "Add files"}
+        className="group/file flex h-full w-full items-center justify-center gap-1 px-2 text-[13px] hover:bg-wash"
+      >
+        {files.length === 0 ? (
+          <Paperclip size={16} className="text-soft group-hover/file:text-grey" />
+        ) : (
+          <>
+            <FileText size={15} className="shrink-0 text-grey" />
+            <span className="truncate">{files.length === 1 ? files[0].name : `${files.length} files`}</span>
+          </>
+        )}
+      </button>
+      <Popover anchorRef={anchor} open={open} onClose={() => setOpen(false)} align="center" className="w-80 p-2">
+        {boardId && itemId ? (
+          <FileList files={files} boardId={boardId} itemId={itemId} onChange={onChange} />
+        ) : null}
+      </Popover>
+    </>
+  );
+}
+
+/** Lists, uploads and removes the files in one Files cell. Also used in the item panel. */
+export function FileList({
+  files,
+  boardId,
+  itemId,
+  onChange,
+}: {
+  files: FileValue[];
+  boardId: string;
+  itemId: string;
+  onChange: (value: FileValue[] | null) => void;
+}) {
+  const [uploading, setUploading] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const latest = useRef(files);
+  useLayoutEffect(() => {
+    latest.current = files;
+  });
+  const toast = useToast();
+
+  async function upload(list: FileList | null) {
+    const chosen = [...(list ?? [])];
+    if (!chosen.length) return;
+    setUploading((n) => n + chosen.length);
+    for (const f of chosen) {
+      try {
+        const saved = await uploadItemFile(boardId, itemId, f);
+        const next = [...latest.current, saved];
+        latest.current = next;
+        onChange(next);
+      } catch (e) {
+        toast(e instanceof Error ? e.message : `Couldn't upload ${f.name}`);
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  }
+
+  async function open(f: FileValue, download: boolean) {
+    // Open the tab first so pop-up blockers allow it, then point it at the signed link.
+    // ("noopener" would make window.open return null, so the opener is cut by hand.)
+    const tab = download ? null : window.open("", "_blank");
+    if (tab) tab.opener = null;
+    try {
+      const url = await fileUrl(f.path, download ? f.name : undefined);
+      if (tab) tab.location.href = url;
+      else if (download) window.location.assign(url); // attachment: downloads without leaving the page
+      else toast("Allow pop-ups to open files in a new tab");
+    } catch (e) {
+      tab?.close();
+      toast(e instanceof Error ? e.message : "Couldn't open the file");
+    }
+  }
+
+  function remove(f: FileValue) {
+    const next = latest.current.filter((x) => x.path !== f.path);
+    latest.current = next;
+    onChange(next.length ? next : null);
+    void removeStoredFiles([f.path]);
+  }
+
+  return (
+    <div>
+      {files.length > 0 && (
+        <ul className="mb-2 max-h-64 space-y-0.5 overflow-y-auto">
+          {files.map((f) => (
+            <li key={f.path} className="group/fl flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-wash">
+              <FileText size={15} className="shrink-0 text-grey" />
+              <button
+                type="button"
+                onClick={() => void open(f, false)}
+                className="min-w-0 flex-1 truncate text-left text-sm hover:underline"
+                title={f.name}
+              >
+                {f.name}
+              </button>
+              <span className="shrink-0 text-xs text-grey">{formatBytes(f.size)}</span>
+              <button
+                type="button"
+                aria-label={`Download ${f.name}`}
+                onClick={() => void open(f, true)}
+                className="rounded p-0.5 text-grey hover:text-ink"
+              >
+                <Download size={14} />
+              </button>
+              <button
+                type="button"
+                aria-label={`Remove ${f.name}`}
+                onClick={() => {
+                  if (confirm(`Remove "${f.name}"? The file will be deleted.`)) remove(f);
+                }}
+                className="rounded p-0.5 text-grey hover:text-oxblood"
+              >
+                <Trash2 size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        aria-label="Choose files to upload"
+        onChange={(e) => {
+          void upload(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={uploading > 0}
+        className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-line px-3 py-2 text-sm text-grey hover:border-ink hover:text-ink disabled:opacity-60"
+      >
+        <Upload size={15} /> {uploading > 0 ? `Uploading ${uploading}…` : "Upload files"}
+      </button>
+      <p className="mt-1.5 text-center text-xs text-grey">Up to 10 MB each</p>
     </div>
   );
 }

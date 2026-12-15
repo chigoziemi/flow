@@ -8,6 +8,8 @@ import { byPosition, positionBetween } from "@/lib/position";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { openChannel } from "@/lib/supabase/live";
+import { removeStoredFiles } from "@/lib/files";
+import { asFiles } from "@/lib/values";
 import type { Json } from "@/lib/supabase/database.types";
 import {
   DEFAULT_WIDTH,
@@ -162,8 +164,9 @@ export function useBoard(initial: BoardData) {
       () => supabase.from("groups").update(patch).eq("id", id),
     );
 
-  const deleteGroup = (id: string) =>
-    mutate(
+  const deleteGroup = async (id: string) => {
+    const paths = filePaths(stateRef.current.items.filter((i) => i.group_id === id));
+    const ok = await mutate(
       (s) => ({
         ...s,
         groups: s.groups.filter((g) => g.id !== id),
@@ -171,6 +174,9 @@ export function useBoard(initial: BoardData) {
       }),
       () => supabase.from("groups").delete().eq("id", id),
     );
+    if (ok) void removeStoredFiles(paths);
+    return ok;
+  };
 
   const moveGroup = (id: string, dir: -1 | 1) => {
     const groups = stateRef.current.groups;
@@ -239,11 +245,31 @@ export function useBoard(initial: BoardData) {
         }),
     );
 
-  const deleteItems = (ids: string[]) =>
-    mutate(
+  // Stored files of deleted items are removed once the Undo window has passed.
+  const fileTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const filePaths = (items: Item[], columnId?: string) => {
+    const cols = stateRef.current.columns.filter((c) => c.type === "file" && (!columnId || c.id === columnId));
+    return items.flatMap((i) => cols.flatMap((c) => asFiles(i.data[c.id]).map((f) => f.path)));
+  };
+
+  const deleteItems = async (ids: string[]) => {
+    const removed = stateRef.current.items.filter((i) => ids.includes(i.id));
+    const ok = await mutate(
       (s) => ({ ...s, items: s.items.filter((i) => !ids.includes(i.id)) }),
       () => supabase.from("items").delete().in("id", ids),
     );
+    if (ok) {
+      for (const it of removed) {
+        const paths = filePaths([it]);
+        if (!paths.length) continue;
+        fileTimers.current.set(it.id, setTimeout(() => {
+          fileTimers.current.delete(it.id);
+          void removeStoredFiles(paths);
+        }, 8000));
+      }
+    }
+    return ok;
+  };
 
   const duplicateItems = (ids: string[]) => {
     const copies: Item[] = [];
@@ -314,12 +340,17 @@ export function useBoard(initial: BoardData) {
   };
 
   /** Puts deleted items back (the toast's Undo). */
-  const restoreItems = (items: Item[]) =>
-    mutate(
+  const restoreItems = (items: Item[]) => {
+    for (const it of items) {
+      clearTimeout(fileTimers.current.get(it.id));
+      fileTimers.current.delete(it.id);
+    }
+    return mutate(
       (s) => ({ ...s, items: [...s.items, ...items] }),
       () =>
         supabase.from("items").insert(items.map(itemRow)),
     );
+  };
 
   // ---------- Columns ----------
   const addColumn = (type: ColumnType, title: string) => {
@@ -364,8 +395,9 @@ export function useBoard(initial: BoardData) {
   const resizeColumnLocally = (id: string, width: number) =>
     setState((s) => ({ ...s, columns: s.columns.map((c) => (c.id === id ? { ...c, width } : c)) }));
 
-  const deleteColumn = (id: string) =>
-    mutate(
+  const deleteColumn = async (id: string) => {
+    const paths = filePaths(stateRef.current.items, id);
+    const ok = await mutate(
       (s) => ({
         ...s,
         columns: s.columns.filter((c) => c.id !== id),
@@ -378,6 +410,9 @@ export function useBoard(initial: BoardData) {
       }),
       () => supabase.rpc("delete_column", { p_column_id: id }),
     );
+    if (ok) void removeStoredFiles(paths);
+    return ok;
+  };
 
   const moveColumn = (id: string, dir: -1 | 1) => {
     const cols = stateRef.current.columns;

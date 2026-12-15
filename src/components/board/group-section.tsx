@@ -26,6 +26,7 @@ import { EditableText } from "../ui/editable-text";
 import { MenuDivider, MenuItem, Popover } from "../ui/popover";
 import { asTimeline, Cell, formatDate, formatNumber } from "./cells";
 import type { BoardApi } from "./use-board";
+import { asFiles, asPeople } from "@/lib/values";
 
 export const LEAD_WIDTH = 380;
 export const ADD_COL_WIDTH = 44;
@@ -497,6 +498,8 @@ function ItemRow({
             members={members}
             onChange={(v) => api.setValue(item.id, c.id, v)}
             onUpdateSettings={(settings) => api.updateColumn(c.id, { settings })}
+            boardId={item.board_id}
+            itemId={item.id}
           />
         </div>
       ))}
@@ -639,8 +642,13 @@ function Summary({ column, items }: { column: Column; items: Item[] }) {
     );
   }
 
+  if (column.type === "file") {
+    const n = items.reduce((sum, i) => sum + asFiles(i.data[column.id]).length, 0);
+    return n ? <span className="text-xs text-grey">{n} {n === 1 ? "file" : "files"}</span> : null;
+  }
+
   if (column.type === "person") {
-    const people = new Set(items.flatMap((i) => (Array.isArray(i.data[column.id]) ? (i.data[column.id] as string[]) : [])));
+    const people = new Set(items.flatMap((i) => asPeople(i.data[column.id])));
     return people.size ? <span className="text-xs text-grey">{people.size} assigned</span> : null;
   }
 

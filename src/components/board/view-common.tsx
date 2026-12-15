@@ -4,6 +4,7 @@ import { MessageCircle } from "lucide-react";
 import type { Column, ColumnType, Item, Member, ViewKind } from "@/lib/types";
 import { Avatar } from "../ui/avatar";
 import type { BoardApi } from "./use-board";
+import { asPeople } from "@/lib/values";
 
 /** Props every non-table view gets from BoardView. */
 export type ViewProps = {
@@ -15,7 +16,7 @@ export type ViewProps = {
 };
 
 /** The column a view is built from: the saved choice if it still exists, else the first of the right type. */
-export function viewColumn(api: BoardApi, view: Exclude<ViewKind, "table">, types: ColumnType[]) {
+export function viewColumn(api: BoardApi, view: Exclude<ViewKind, "table" | "form">, types: ColumnType[]) {
   const saved = api.board.view_settings[view]?.column;
   const candidates = api.columns.filter((c) => types.includes(c.type));
   return {
@@ -86,7 +87,7 @@ export function NeedsColumn({
 /** Assignees from the first People column, for cards and bars. */
 export function assignees(item: Item, columns: Column[], members: Member[]) {
   const col = columns.find((c) => c.type === "person");
-  const ids = col && Array.isArray(item.data[col.id]) ? (item.data[col.id] as string[]) : [];
+  const ids = col ? asPeople(item.data[col.id]) : [];
   return ids.map((id) => members.find((m) => m.id === id)).filter((m): m is Member => Boolean(m));
 }
 

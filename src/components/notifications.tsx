@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Bell, CheckCheck, UserPlus, UserRoundCheck } from "lucide-react";
+import { AtSign, Bell, CheckCheck, UserPlus, UserRoundCheck, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
@@ -24,10 +24,11 @@ type Notification = {
   item: { name: string } | null;
   update: { body: string } | null;
   workspace: { name: string } | null;
+  message: string | null;
 };
 
 const SELECT =
-  "id, kind, created_at, read_at, board_id, item_id, actor:profiles(id, full_name, email, avatar_color), board:boards(name), item:items(name), update:item_updates(body), workspace:workspaces(name)";
+  "id, kind, message, created_at, read_at, board_id, item_id, actor:profiles(id, full_name, email, avatar_color), board:boards(name), item:items(name), update:item_updates(body), workspace:workspaces(name)";
 
 /** Bell in the top bar: mentions, assignments and invites, live. */
 export function NotificationBell({ userId }: { userId: string }) {
@@ -123,7 +124,7 @@ export function NotificationBell({ userId }: { userId: string }) {
         <ul className="scroll-quiet max-h-[60vh] overflow-y-auto p-2">
           {shown.length === 0 && (
             <li className="px-3 py-10 text-center text-sm text-grey">
-              {filter === "unread" ? "You're all caught up." : "Nothing yet. Mentions, assignments and invites show up here."}
+              {filter === "unread" ? "You're all caught up." : "Nothing yet. Mentions, assignments, invites and automation alerts show up here."}
             </li>
           )}
           {shown.map((n) => (
@@ -134,15 +135,32 @@ export function NotificationBell({ userId }: { userId: string }) {
                 className={`flex w-full gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-wash ${n.read_at ? "" : "bg-ochre-tint/60"}`}
               >
                 <span className="relative mt-0.5 shrink-0">
-                  {n.actor ? <Avatar member={n.actor} size={34} /> : <span className="block h-[34px] w-[34px] rounded-full bg-line" />}
+                  {n.actor ? (
+                    <Avatar member={n.actor} size={34} />
+                  ) : n.kind === "automation" ? (
+                    <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-wash text-grey">
+                      <Zap size={16} />
+                    </span>
+                  ) : (
+                    <span className="block h-[34px] w-[34px] rounded-full bg-line" />
+                  )}
                   <span className="absolute -bottom-1 -right-1 rounded-full bg-paper p-0.5">
                     <KindIcon kind={n.kind} />
                   </span>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm leading-snug">
-                    <span className="font-medium">{n.actor?.full_name || n.actor?.email || "Someone"}</span>{" "}
-                    {describe(n)}
+                    {n.kind === "automation" ? (
+                      <>
+                        <span className="font-medium">{n.message || "An automation ran"}</span>
+                        {n.item?.name && <> · “{n.item.name}”</>}
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-medium">{n.actor?.full_name || n.actor?.email || "Someone"}</span>{" "}
+                        {describe(n)}
+                      </>
+                    )}
                   </span>
                   {n.kind === "mention" && n.update && (
                     <span className="mt-1 line-clamp-2 block text-sm text-grey">“{plain(n.update.body)}”</span>
@@ -171,11 +189,13 @@ function describe(n: Notification) {
       return <>assigned you to {item}</>;
     case "invited":
       return <>added you to {n.workspace?.name ? `“${n.workspace.name}”` : "a workspace"}</>;
+    default:
+      return null;
   }
 }
 
 function KindIcon({ kind }: { kind: NotificationKind }) {
-  const Icon = kind === "mention" ? AtSign : kind === "assigned" ? UserRoundCheck : UserPlus;
-  const color = kind === "mention" ? "oxblood" : kind === "assigned" ? "ochre" : "slate";
+  const Icon = kind === "mention" ? AtSign : kind === "assigned" ? UserRoundCheck : kind === "automation" ? Zap : UserPlus;
+  const color = kind === "mention" ? "oxblood" : kind === "assigned" ? "ochre" : kind === "automation" ? "plum" : "slate";
   return <Icon size={14} className="rounded-full p-0.5 text-white" style={{ background: colorVar(color) }} />;
 }

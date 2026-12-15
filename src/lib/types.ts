@@ -2,7 +2,20 @@ import type { Database } from "./supabase/database.types";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
-export type ColumnType = "status" | "person" | "date" | "text" | "number" | "checkbox" | "timeline";
+export type ColumnType =
+  | "status"
+  | "person"
+  | "date"
+  | "text"
+  | "number"
+  | "checkbox"
+  | "timeline"
+  | "file"
+  | "email"
+  | "link";
+
+/** One uploaded file in a Files cell. `path` is the object's key in the board-files bucket. */
+export type FileValue = { path: string; name: string; size: number; type: string };
 
 /** Timeline cell value: an inclusive date range, both YYYY-MM-DD. */
 export type TimelineValue = { from: string; to: string };
@@ -16,10 +29,10 @@ export type ColumnSettings = {
   unit?: string;
 };
 
-export type ViewKind = "table" | "kanban" | "calendar" | "timeline";
+export type ViewKind = "table" | "kanban" | "calendar" | "timeline" | "form";
 
 /** Which column each view is built from, shared by everyone on the board. */
-export type ViewSettings = Partial<Record<Exclude<ViewKind, "table">, { column?: string }>>;
+export type ViewSettings = Partial<Record<Exclude<ViewKind, "table" | "form">, { column?: string }>>;
 
 export type Board = Omit<Row<"boards">, "view_settings"> & { view_settings: ViewSettings };
 export type Group = Row<"groups">;
@@ -31,8 +44,8 @@ export type Column = Omit<Row<"board_columns">, "type" | "settings"> & {
   settings: ColumnSettings;
 };
 
-/** Values keyed by column id. Status: label id. Person: user ids. Date: YYYY-MM-DD. Timeline: range. */
-export type ItemData = Record<string, string | number | boolean | string[] | TimelineValue | null>;
+/** Values keyed by column id. Status: label id. Person: user ids. Date: YYYY-MM-DD. Timeline: range. File: list. */
+export type ItemData = Record<string, string | number | boolean | string[] | TimelineValue | FileValue[] | null>;
 
 export type Item = Omit<Row<"items">, "data"> & { data: ItemData };
 
@@ -42,7 +55,7 @@ export type Role = Database["public"]["Enums"]["workspace_role"];
 
 export type ItemUpdate = Row<"item_updates"> & { author: Member | null };
 
-export type NotificationKind = "mention" | "assigned" | "invited";
+export type NotificationKind = "mention" | "assigned" | "invited" | "automation";
 
 export const COLUMN_TYPES: { type: ColumnType; label: string; hint: string }[] = [
   { type: "status", label: "Status", hint: "Track progress with coloured labels" },
@@ -52,6 +65,9 @@ export const COLUMN_TYPES: { type: ColumnType; label: string; hint: string }[] =
   { type: "number", label: "Numbers", hint: "Budgets, estimates, counts" },
   { type: "checkbox", label: "Checkbox", hint: "Simple done / not done" },
   { type: "timeline", label: "Timeline", hint: "Start and end dates, for the Timeline view" },
+  { type: "file", label: "Files", hint: "Attach documents and images" },
+  { type: "email", label: "Email", hint: "Email addresses you can click to write to" },
+  { type: "link", label: "Link", hint: "Web addresses" },
 ];
 
 export const DEFAULT_WIDTH: Record<ColumnType, number> = {
@@ -62,4 +78,57 @@ export const DEFAULT_WIDTH: Record<ColumnType, number> = {
   number: 120,
   checkbox: 100,
   timeline: 180,
+  file: 160,
+  email: 200,
+  link: 200,
 };
+
+// ---------------- Forms ----------------
+
+export type FormField = { column_id: string; label?: string; required?: boolean };
+
+export type BoardForm = Omit<Row<"board_forms">, "fields"> & { fields: FormField[] };
+
+/** Column types a public form can ask for. */
+export const FORM_TYPES: ColumnType[] = ["text", "number", "status", "date", "checkbox", "timeline", "email", "link"];
+
+// ---------------- Automations ----------------
+
+export type AutomationTrigger =
+  | { type: "item_created" }
+  | { type: "value_changed"; column: string; to?: ItemData[string] }
+  | { type: "date_arrives"; column: string };
+
+export type AutomationAction =
+  | { type: "set_value"; column: string; value: ItemData[string] | "$today" }
+  | { type: "move_group"; group: string }
+  | { type: "assign"; column: string; person: string }
+  | { type: "notify"; people: string[]; column?: string; message: string };
+
+export type Automation = Omit<Row<"automations">, "trigger" | "action"> & {
+  trigger: AutomationTrigger;
+  action: AutomationAction;
+};
+
+// ---------------- Dashboards ----------------
+
+export type WidgetType = "number" | "chart" | "battery" | "deadlines";
+
+/** Chart widgets can break items down by a column or by their group. */
+export const BY_GROUP = "__group";
+
+export type Widget = {
+  id: string;
+  type: WidgetType;
+  title: string;
+  /** Boards the widget reads from. */
+  boards: string[];
+  /** The column to use on each board, keyed by board id (BY_GROUP for groups; absent = count only). */
+  columns: Record<string, string>;
+  /** number widgets */
+  agg?: "count" | "sum" | "avg";
+  /** 1 = one grid cell wide, 2 = the full row */
+  width?: 1 | 2;
+};
+
+export type Dashboard = Omit<Row<"dashboards">, "widgets"> & { widgets: Widget[] };

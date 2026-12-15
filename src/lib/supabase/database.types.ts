@@ -14,6 +14,61 @@ export type Database = {
   }
   public: {
     Tables: {
+      automations: {
+        Row: {
+          action: NonNullable<Json>
+          board_id: string
+          created_at: string
+          created_by: string | null
+          enabled: boolean
+          id: string
+          last_error: string | null
+          last_run_at: string | null
+          run_count: number
+          trigger: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          action: NonNullable<Json>
+          board_id: string
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          id?: string
+          last_error?: string | null
+          last_run_at?: string | null
+          run_count?: number
+          trigger: NonNullable<Json>
+        }
+        Update: {
+          action?: NonNullable<Json>
+          board_id?: string
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          id?: string
+          last_error?: string | null
+          last_run_at?: string | null
+          run_count?: number
+          trigger?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automations_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       board_columns: {
         Row: {
           board_id: string
@@ -51,6 +106,64 @@ export type Database = {
             columns: ["board_id"]
             isOneToOne: false
             referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      board_forms: {
+        Row: {
+          board_id: string
+          created_at: string
+          description: string
+          enabled: boolean
+          fields: NonNullable<Json>
+          group_id: string | null
+          id: string
+          name_label: string
+          success_message: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          board_id: string
+          created_at?: string
+          description?: string
+          enabled?: boolean
+          fields?: NonNullable<Json>
+          group_id?: string | null
+          id?: string
+          name_label?: string
+          success_message?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          board_id?: string
+          created_at?: string
+          description?: string
+          enabled?: boolean
+          fields?: NonNullable<Json>
+          group_id?: string | null
+          id?: string
+          name_label?: string
+          success_message?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "board_forms_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: true
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "board_forms_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
             referencedColumns: ["id"]
           },
         ]
@@ -95,6 +208,48 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "boards_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dashboards: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          position: number
+          updated_at: string
+          widgets: NonNullable<Json>
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          position?: number
+          updated_at?: string
+          widgets?: NonNullable<Json>
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          position?: number
+          updated_at?: string
+          widgets?: NonNullable<Json>
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dashboards_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
@@ -251,6 +406,7 @@ export type Database = {
           id: string
           item_id: string | null
           kind: string
+          message: string | null
           read_at: string | null
           update_id: string | null
           user_id: string
@@ -263,6 +419,7 @@ export type Database = {
           id?: string
           item_id?: string | null
           kind: string
+          message?: string | null
           read_at?: string | null
           update_id?: string | null
           user_id: string
@@ -275,6 +432,7 @@ export type Database = {
           id?: string
           item_id?: string | null
           kind?: string
+          message?: string | null
           read_at?: string | null
           update_id?: string | null
           user_id?: string
@@ -404,6 +562,10 @@ export type Database = {
         Args: { p_name: string; p_workspace_id: string }
         Returns: string
       }
+      create_board_from_spec: {
+        Args: { p_name: string; p_spec: Json; p_workspace_id: string }
+        Returns: string
+      }
       delete_column: {
         Args: { p_column_id: string }
         Returns: undefined
@@ -413,8 +575,13 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_public_form: { Args: { p_form_id: string }; Returns: Json }
       set_item_value: {
         Args: { p_column_id: string; p_item_id: string; p_value: Json }
+        Returns: undefined
+      }
+      submit_form: {
+        Args: { p_answers: Json; p_form_id: string; p_name: string }
         Returns: undefined
       }
     }

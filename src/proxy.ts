@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SET_PASSWORD_COOKIE } from "@/lib/set-password-cookie";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/verify", "/auth"];
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/verify", "/auth", "/f"];
 /** The only paths a reset/invite-link session may use before it sets a password. */
 const SET_PASSWORD_PATHS = ["/reset-password", "/verify", "/auth"];
 
