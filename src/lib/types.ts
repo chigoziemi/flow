@@ -51,7 +51,12 @@ export type Item = Omit<Row<"items">, "data"> & { data: ItemData };
 
 export type Member = Pick<Profile, "id" | "full_name" | "email" | "avatar_color">;
 
-export type Role = Database["public"]["Enums"]["workspace_role"];
+/** A workspace role, or "guest": someone invited to one board only. */
+export type WorkspaceRole = Database["public"]["Enums"]["workspace_role"];
+export type Role = WorkspaceRole | "guest";
+
+/** `item_id` is waiting on `depends_on`. */
+export type Dependency = Row<"item_dependencies">;
 
 export type ItemUpdate = Row<"item_updates"> & { author: Member | null };
 

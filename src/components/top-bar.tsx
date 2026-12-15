@@ -3,7 +3,7 @@
 import { ListChecks, LogOut, Menu, Search, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { WorkspaceWithBoards } from "@/lib/data";
+import type { SharedBoard, WorkspaceWithBoards } from "@/lib/data";
 import type { Profile } from "@/lib/types";
 import { Logo } from "./logo";
 import { useMobileNav } from "./mobile-nav";
@@ -12,7 +12,15 @@ import { SearchDialog } from "./search-dialog";
 import { Avatar } from "./ui/avatar";
 import { Popover } from "./ui/popover";
 
-export function TopBar({ profile, workspaces }: { profile: Profile; workspaces: WorkspaceWithBoards[] }) {
+export function TopBar({
+  profile,
+  workspaces,
+  shared,
+}: {
+  profile: Profile;
+  workspaces: WorkspaceWithBoards[];
+  shared: SharedBoard[];
+}) {
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -92,7 +100,7 @@ export function TopBar({ profile, workspaces }: { profile: Profile; workspaces: 
           </button>
         </form>
       </Popover>
-      {searching && <SearchDialog workspaces={workspaces} onClose={() => setSearching(false)} />}
+      {searching && <SearchDialog workspaces={workspaces} shared={shared} onClose={() => setSearching(false)} />}
     </header>
   );
 }

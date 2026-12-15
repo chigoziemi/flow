@@ -188,6 +188,7 @@ function describe(n: Notification) {
     case "assigned":
       return <>assigned you to {item}</>;
     case "invited":
+      if (n.board_id) return <>added you to {n.board?.name ? `the “${n.board.name}” board` : "a board"}</>;
       return <>added you to {n.workspace?.name ? `“${n.workspace.name}”` : "a workspace"}</>;
     default:
       return null;

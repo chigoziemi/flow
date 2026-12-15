@@ -1,6 +1,6 @@
 "use client";
 
-import { History, MessageCircle, MoreHorizontal, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
+import { History, MessageCircle, MoreHorizontal, Network, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
 import { deserialize, parts } from "@/lib/mentions";
@@ -15,6 +15,7 @@ import { MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { FileList } from "./cells";
 import { ItemActivity } from "./item-activity";
+import { ItemRelated } from "./item-related";
 import type { BoardApi } from "./use-board";
 import { asFiles } from "@/lib/values";
 import { fileUrls, isImage } from "@/lib/files";
@@ -31,6 +32,7 @@ export function ItemPanel({
   me,
   myRole,
   onClose,
+  onOpenItem,
 }: {
   api: BoardApi;
   item: Item;
@@ -39,6 +41,7 @@ export function ItemPanel({
   me: Member;
   myRole: Role;
   onClose: () => void;
+  onOpenItem: (id: string) => void;
 }) {
   const ask = useConfirm();
   const [updates, setUpdates] = useState<ItemUpdate[] | null>(null);
@@ -46,7 +49,10 @@ export function ItemPanel({
   const composer = useRef<MentionInputHandle>(null);
   const toast = useToast();
   const { trackUpdate } = api;
-  const [tab, setTab] = useState<"updates" | "files" | "activity">("updates");
+  const [tab, setTab] = useState<"updates" | "files" | "related" | "activity">("updates");
+  const parent = item.parent_id ? api.items.find((i) => i.id === item.parent_id) : undefined;
+  const relatedCount =
+    (api.subitemsByParent.get(item.id)?.length ?? 0) + api.dependencies.filter((d) => d.item_id === item.id).length;
   const fileCount = api.columns
     .filter((c) => c.type === "file")
     .reduce((n, c) => n + asFiles(item.data[c.id]).length, 0);
@@ -167,6 +173,15 @@ export function ItemPanel({
         className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[560px] flex-col border-l border-line bg-cream shadow-[-12px_0_40px_rgba(0,0,0,0.15)]"
       >
         <header className="border-b border-line bg-paper px-6 pb-0 pt-4" style={{ boxShadow: `inset 0 4px 0 ${colorVar(groupColor)}` }}>
+          {parent && (
+            <button
+              type="button"
+              onClick={() => onOpenItem(parent.id)}
+              className="mb-0.5 max-w-full truncate text-xs text-grey hover:text-ink hover:underline hover:underline-offset-2"
+            >
+              Subitem of {parent.name}
+            </button>
+          )}
           <div className="flex items-start gap-2">
             <div className="-ml-1.5 min-w-0 flex-1">
               <EditableText
@@ -181,7 +196,7 @@ export function ItemPanel({
               <X size={20} />
             </button>
           </div>
-          <nav className="mt-3 flex gap-1 text-sm" aria-label="Item sections">
+          <nav className="scroll-quiet mt-3 flex gap-1 overflow-x-auto whitespace-nowrap text-sm" aria-label="Item sections">
             <PanelTab active={tab === "updates"} onClick={() => setTab("updates")}>
               <MessageCircle size={15} /> Updates
               {updates && updates.length > 0 && <span className="text-grey">/ {updates.length}</span>}
@@ -189,6 +204,10 @@ export function ItemPanel({
             <PanelTab active={tab === "files"} onClick={() => setTab("files")}>
               <Paperclip size={15} /> Files
               {fileCount > 0 && <span className="text-grey">/ {fileCount}</span>}
+            </PanelTab>
+            <PanelTab active={tab === "related"} onClick={() => setTab("related")}>
+              <Network size={15} /> Related
+              {relatedCount > 0 && <span className="text-grey">/ {relatedCount}</span>}
             </PanelTab>
             <PanelTab active={tab === "activity"} onClick={() => setTab("activity")}>
               <History size={15} /> Activity
@@ -199,6 +218,8 @@ export function ItemPanel({
         <div className="scroll-quiet flex-1 overflow-y-auto px-6 py-5">
           {tab === "activity" ? (
             <ItemActivity api={api} item={item} members={members} />
+          ) : tab === "related" ? (
+            <ItemRelated api={api} item={item} onOpenItem={onOpenItem} />
           ) : tab === "files" ? (
             <ItemFiles api={api} item={item} />
           ) : (

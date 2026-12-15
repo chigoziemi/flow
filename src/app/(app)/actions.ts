@@ -74,6 +74,19 @@ export async function deleteWorkspace(id: string) {
 
 export async function deleteBoard(id: string) {
   const supabase = await createClient();
+  // Only members of the board's workspace may delete it. Guests can reach its files,
+  // so check before removing them rather than relying on the delete failing.
+  const { data: claims } = await supabase.auth.getClaims();
+  const { data: board } = await supabase.from("boards").select("workspace_id").eq("id", id).maybeSingle();
+  const { data: member } = board
+    ? await supabase
+        .from("workspace_members")
+        .select("role")
+        .eq("workspace_id", board.workspace_id)
+        .eq("user_id", claims?.claims?.sub ?? "")
+        .maybeSingle()
+    : { data: null };
+  if (!member) return { error: "Only members of this board's workspace can delete it." };
   await removeBoardFiles(supabase, id);
   const { error } = await supabase.from("boards").delete().eq("id", id);
   if (error) return { error: error.message };

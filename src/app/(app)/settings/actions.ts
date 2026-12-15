@@ -22,6 +22,18 @@ export async function updateProfile(fullName: string, avatarColor: string) {
   return { ok: true };
 }
 
+/** Turns the daily email digest on or off. */
+export async function setEmailDigest(on: boolean) {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) return { error: "Please sign in again." };
+  const { error } = await supabase.from("profiles").update({ email_digest: on === true }).eq("id", userId);
+  if (error) return { error: error.message };
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
 /** Changes the password after checking the current one. */
 export async function changePassword(current: string, next: string) {
   if (!current || !next) return { error: "Fill in both passwords." };

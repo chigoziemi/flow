@@ -168,6 +168,15 @@ export type Database = {
           },
         ]
       }
+      board_guests: {
+        Row: { board_id: string; created_at: string; invited_by: string | null; user_id: string }
+        Insert: { board_id: string; created_at?: string; invited_by?: string | null; user_id: string }
+        Update: { board_id?: string; created_at?: string; invited_by?: string | null; user_id?: string }
+        Relationships: [
+          { foreignKeyName: "board_guests_board_id_fkey"; columns: ["board_id"]; isOneToOne: false; referencedRelation: "boards"; referencedColumns: ["id"] },
+          { foreignKeyName: "board_guests_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ]
+      }
       boards: {
         Row: {
           created_at: string
@@ -304,6 +313,7 @@ export type Database = {
           group_id: string
           id: string
           name: string
+          parent_id: string | null
           position: number
           updated_at: string
         }
@@ -315,6 +325,7 @@ export type Database = {
           group_id: string
           id?: string
           name: string
+          parent_id?: string | null
           position?: number
           updated_at?: string
         }
@@ -326,6 +337,7 @@ export type Database = {
           group_id?: string
           id?: string
           name?: string
+          parent_id?: string | null
           position?: number
           updated_at?: string
         }
@@ -408,6 +420,12 @@ export type Database = {
           },
         ]
       }
+      item_dependencies: {
+        Row: { board_id: string; created_at: string; created_by: string | null; depends_on: string; item_id: string }
+        Insert: { board_id: string; created_at?: string; created_by?: string | null; depends_on: string; item_id: string }
+        Update: { board_id?: string; created_at?: string; created_by?: string | null; depends_on?: string; item_id?: string }
+        Relationships: []
+      }
       item_updates: {
         Row: {
           author_id: string
@@ -465,6 +483,7 @@ export type Database = {
           actor_id: string | null
           board_id: string | null
           created_at: string
+          emailed_at: string | null
           id: string
           item_id: string | null
           kind: string
@@ -478,6 +497,7 @@ export type Database = {
           actor_id?: string | null
           board_id?: string | null
           created_at?: string
+          emailed_at?: string | null
           id?: string
           item_id?: string | null
           kind: string
@@ -491,6 +511,7 @@ export type Database = {
           actor_id?: string | null
           board_id?: string | null
           created_at?: string
+          emailed_at?: string | null
           id?: string
           item_id?: string | null
           kind?: string
@@ -543,6 +564,7 @@ export type Database = {
           avatar_color: string
           created_at: string
           email: string | null
+          email_digest: boolean
           full_name: string | null
           id: string
         }
@@ -550,6 +572,7 @@ export type Database = {
           avatar_color?: string
           created_at?: string
           email?: string | null
+          email_digest?: boolean
           full_name?: string | null
           id: string
         }
@@ -557,6 +580,7 @@ export type Database = {
           avatar_color?: string
           created_at?: string
           email?: string | null
+          email_digest?: boolean
           full_name?: string | null
           id?: string
         }
@@ -620,6 +644,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      board_people: {
+        Args: { p_board_id: string }
+        Returns: { avatar_color: string; email: string; full_name: string; id: string; role: string }[]
+      }
       create_board: {
         Args: { p_name: string; p_workspace_id: string }
         Returns: string
@@ -633,6 +661,7 @@ export type Database = {
         Returns: undefined
       }
       find_user_id_by_email: { Args: { p_email: string }; Returns: string }
+      digest_batch: { Args: Record<PropertyKey, never>; Returns: Json }
       duplicate_board: {
         Args: { p_board_id: string; p_with_items?: boolean }
         Returns: string
@@ -642,6 +671,7 @@ export type Database = {
         Returns: string
       }
       get_public_form: { Args: { p_form_id: string }; Returns: Json }
+      mark_digest_sent: { Args: { p_ids: string[] }; Returns: undefined }
       my_work: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Tables"]["items"]["Row"][]

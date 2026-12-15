@@ -25,8 +25,18 @@ npm run dev
 - **Data model** (`supabase/migrations`): `workspaces` → `boards` → `groups` + `board_columns`;
   `items` belong to a group and keep their cell values in `items.data` (JSON keyed by column id),
   so adding a column never needs a schema change. Rows are ordered by fractional `position`.
-- **Security**: every table has row-level security. Access is "member of the board's workspace",
-  checked by helper functions in the `private` schema (not exposed through the API).
+- **Security**: every table has row-level security. Access is "member of the board's workspace, or
+  a guest of that board", checked by helper functions in the `private` schema (not exposed through
+  the API). Updates to boards, items, groups, columns and forms are granted column by column, so
+  nobody (guests included) can move a board or item to another workspace or board.
+- **Guests** (`board_guests`): owners and admins invite someone to one board from the board's
+  Invite dialog. Guests see and edit that board only, never the workspace, its other boards or
+  dashboards. `board_people()` lists a board's members and guests; boards shared with you appear
+  under "Shared with me".
+- **Subitems and dependencies**: a subitem is an item with `parent_id` (one level, same group as
+  its parent, enforced by triggers). Kanban, Calendar, Timeline and dashboards show top-level
+  items only. `item_dependencies` records "item waits on item" (same board, loops refused); the
+  item panel's Related tab edits both, and Timeline draws arrows (red when dates clash).
 - **Board UI** (`src/components/board`): `use-board.ts` holds board state and applies every
   change optimistically, rolling back with a toast if Supabase rejects it. Single cells are saved
   with the `set_item_value` RPC so concurrent edits to different cells never clobber each other.
@@ -58,6 +68,10 @@ npm run dev
 - **Returning to a page**: Next keeps visited pages alive in the background, so the board reloads
   its data whenever its Realtime channel (re)connects, and server-loaded pages call
   `useRefreshOnReturn()`.
+- **Daily digest**: `/api/cron/digest` (Vercel Cron, 07:00 UTC, `vercel.json`) emails each person
+  their unread, not-yet-emailed notifications through Resend, from `no-reply@regwell.co.uk`.
+  It does nothing until `RESEND_API_KEY` and `CRON_SECRET` are set in Vercel. People opt out in
+  Account settings (`profiles.email_digest`).
 - **Dialogs**: never `window.confirm`/`alert`; use `useConfirm()` from `src/components/ui/confirm.tsx`.
 - **Styling**: Regwell palette and fonts in `src/app/globals.css`; label colours are stored as keys
   (`sage`, `ochre`, …) and resolved to CSS variables, so dark mode can adjust them.
@@ -72,6 +86,8 @@ npm run dev
 4. **Power** (done): automations, dashboards, forms, files, templates.
 5. **Everyday** (done): landing page, account settings, My work, global search, item activity,
    duplicate board, CSV export, mobile navigation.
+6. **Teams** (done): subitems, board guests, item dependencies with Timeline arrows, daily email
+   digest.
 
 ## Supabase settings to check before going live
 

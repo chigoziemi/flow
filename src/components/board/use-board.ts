@@ -16,6 +16,7 @@ import {
   type Board,
   type Column,
   type ColumnType,
+  type Dependency,
   type Group,
   type Item,
   type ItemData,
@@ -31,6 +32,7 @@ function itemRow(i: Item) {
     id: i.id,
     board_id: i.board_id,
     group_id: i.group_id,
+    parent_id: i.parent_id,
     name: i.name,
     position: i.position,
     data: i.data as JsonValue,
@@ -38,7 +40,7 @@ function itemRow(i: Item) {
   };
 }
 
-type State = Pick<BoardData, "board" | "columns" | "groups" | "items">;
+type State = Pick<BoardData, "board" | "columns" | "groups" | "items" | "dependencies">;
 type PgResult = PromiseLike<{ error: { message: string } | null }>;
 
 /**
@@ -51,6 +53,7 @@ export function useBoard(initial: BoardData) {
     columns: [...initial.columns].sort(byPosition),
     groups: [...initial.groups].sort(byPosition),
     items: initial.items,
+    dependencies: initial.dependencies,
   });
   // Latest committed state, for event handlers that run between renders.
   const stateRef = useRef(state);
@@ -118,10 +121,23 @@ export function useBoard(initial: BoardData) {
   const itemsByGroup = useMemo(() => {
     const map = new Map<string, Item[]>();
     for (const g of state.groups) map.set(g.id, []);
-    for (const it of state.items) map.get(it.group_id)?.push(it);
+    for (const it of state.items) if (!it.parent_id) map.get(it.group_id)?.push(it);
     for (const list of map.values()) list.sort(byPosition);
     return map;
   }, [state.groups, state.items]);
+
+  /** Subitems of each item, in order. Subitems are one level deep and never in itemsByGroup. */
+  const subitemsByParent = useMemo(() => {
+    const map = new Map<string, Item[]>();
+    for (const it of state.items) {
+      if (!it.parent_id) continue;
+      const list = map.get(it.parent_id);
+      if (list) list.push(it);
+      else map.set(it.parent_id, [it]);
+    }
+    for (const list of map.values()) list.sort(byPosition);
+    return map;
+  }, [state.items]);
 
   // ---------- Board ----------
   const updateBoard = (patch: Partial<Pick<Board, "name" | "description" | "item_label" | "view_settings">>) =>
@@ -170,6 +186,10 @@ export function useBoard(initial: BoardData) {
         ...s,
         groups: s.groups.filter((g) => g.id !== id),
         items: s.items.filter((i) => i.group_id !== id),
+        dependencies: s.dependencies.filter((d) => {
+          const gone = (itemId: string) => s.items.some((i) => i.id === itemId && i.group_id === id);
+          return !gone(d.item_id) && !gone(d.depends_on);
+        }),
       }),
       () => supabase.from("groups").delete().eq("id", id),
     );
@@ -207,6 +227,30 @@ export function useBoard(initial: BoardData) {
           ? positionBetween(undefined, list[0]?.position)
           : positionBetween(list.at(-1)?.position, undefined),
       data,
+      parent_id: null,
+      created_by: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    void mutate(
+      (s) => ({ ...s, items: [...s.items, item] }),
+      () => supabase.from("items").insert(itemRow(item)),
+    );
+    return item.id;
+  };
+
+  const addSubitem = (parentId: string, name: string) => {
+    const parent = stateRef.current.items.find((i) => i.id === parentId);
+    if (!parent || parent.parent_id) return null;
+    const list = subitemsByParent.get(parentId) ?? [];
+    const item: Item = {
+      id: crypto.randomUUID(),
+      board_id: boardId,
+      group_id: parent.group_id,
+      parent_id: parentId,
+      name,
+      position: positionBetween(list.at(-1)?.position, undefined),
+      data: {},
       created_by: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -251,10 +295,21 @@ export function useBoard(initial: BoardData) {
     return items.flatMap((i) => cols.flatMap((c) => asFiles(i.data[c.id]).map((f) => f.path)));
   };
 
+  /** The items plus their subitems (deleting a parent deletes its subitems too). */
+  const withSubitems = (ids: string[]) => {
+    const set = new Set(ids);
+    return stateRef.current.items.filter((i) => set.has(i.id) || (i.parent_id !== null && set.has(i.parent_id)));
+  };
+
   const deleteItems = async (ids: string[]) => {
-    const removed = stateRef.current.items.filter((i) => ids.includes(i.id));
+    const removed = withSubitems(ids);
+    const gone = new Set(removed.map((i) => i.id));
     const ok = await mutate(
-      (s) => ({ ...s, items: s.items.filter((i) => !ids.includes(i.id)) }),
+      (s) => ({
+        ...s,
+        items: s.items.filter((i) => !gone.has(i.id)),
+        dependencies: s.dependencies.filter((d) => !gone.has(d.item_id) && !gone.has(d.depends_on)),
+      }),
       () => supabase.from("items").delete().in("id", ids),
     );
     if (ok) {
@@ -275,7 +330,7 @@ export function useBoard(initial: BoardData) {
     for (const id of ids) {
       const it = stateRef.current.items.find((i) => i.id === id);
       if (!it) continue;
-      const list = itemsByGroup.get(it.group_id) ?? [];
+      const list = (it.parent_id ? subitemsByParent.get(it.parent_id) : itemsByGroup.get(it.group_id)) ?? [];
       const idx = list.findIndex((x) => x.id === id);
       copies.push({
         ...it,
@@ -299,7 +354,14 @@ export function useBoard(initial: BoardData) {
     return mutate(
       (s) => ({
         ...s,
-        items: s.items.map((i) => (positions.has(i.id) ? { ...i, group_id: groupId, position: positions.get(i.id)! } : i)),
+        // Subitems follow their parent (the database does the same).
+        items: s.items.map((i) =>
+          positions.has(i.id)
+            ? { ...i, group_id: groupId, position: positions.get(i.id)! }
+            : i.parent_id && positions.has(i.parent_id)
+              ? { ...i, group_id: groupId }
+              : i,
+        ),
       }),
       async () => {
         const results = await Promise.all(
@@ -316,7 +378,9 @@ export function useBoard(initial: BoardData) {
   const placeItemLocally = (id: string, groupId: string, position: number) =>
     setState((s) => ({
       ...s,
-      items: s.items.map((i) => (i.id === id ? { ...i, group_id: groupId, position } : i)),
+      items: s.items.map((i) =>
+        i.id === id ? { ...i, group_id: groupId, position } : i.parent_id === id ? { ...i, group_id: groupId } : i,
+      ),
     }));
 
   const persistItemPosition = (
@@ -338,18 +402,66 @@ export function useBoard(initial: BoardData) {
       });
   };
 
-  /** Puts deleted items back (the toast's Undo). */
-  const restoreItems = (items: Item[]) => {
+  /** Puts deleted items back (the toast's Undo), parents before their subitems. */
+  const restoreItems = (items: Item[], dependencies: Dependency[] = []) => {
     for (const it of items) {
       clearTimeout(fileTimers.current.get(it.id));
       fileTimers.current.delete(it.id);
     }
+    const parents = items.filter((i) => !i.parent_id);
+    const children = items.filter((i) => i.parent_id);
     return mutate(
-      (s) => ({ ...s, items: [...s.items, ...items] }),
-      () =>
-        supabase.from("items").insert(items.map(itemRow)),
+      (s) => ({ ...s, items: [...s.items, ...items], dependencies: [...s.dependencies, ...dependencies] }),
+      async () => {
+        if (parents.length) {
+          const res = await supabase.from("items").insert(parents.map(itemRow));
+          if (res.error) return res;
+        }
+        if (children.length) {
+          const res = await supabase.from("items").insert(children.map(itemRow));
+          if (res.error) return res;
+        }
+        if (dependencies.length) {
+          return supabase.from("item_dependencies").insert(
+            dependencies.map(({ item_id, depends_on }) => ({ board_id: boardId, item_id, depends_on })),
+          );
+        }
+        return { error: null };
+      },
     );
   };
+
+  // ---------- Dependencies ----------
+  /** `itemId` can't really start until `dependsOn` is finished. */
+  const addDependency = (itemId: string, dependsOn: string) => {
+    const dep: Dependency = {
+      board_id: boardId,
+      item_id: itemId,
+      depends_on: dependsOn,
+      created_by: null,
+      created_at: new Date().toISOString(),
+    };
+    return mutate(
+      (s) => ({ ...s, dependencies: [...s.dependencies, dep] }),
+      async () => {
+        const res = await supabase
+          .from("item_dependencies")
+          .insert({ board_id: boardId, item_id: itemId, depends_on: dependsOn });
+        if (res.error?.message.includes("dependency_loop"))
+          return { error: { message: "that would make a loop of items waiting on each other" } };
+        return res;
+      },
+    );
+  };
+
+  const removeDependency = (itemId: string, dependsOn: string) =>
+    mutate(
+      (s) => ({
+        ...s,
+        dependencies: s.dependencies.filter((d) => !(d.item_id === itemId && d.depends_on === dependsOn)),
+      }),
+      () => supabase.from("item_dependencies").delete().eq("item_id", itemId).eq("depends_on", dependsOn),
+    );
 
   // ---------- Columns ----------
   const addColumn = (type: ColumnType, title: string) => {
@@ -433,6 +545,8 @@ export function useBoard(initial: BoardData) {
   return {
     ...state,
     itemsByGroup,
+    subitemsByParent,
+    withSubitems,
     updateCounts,
     trackUpdate,
     viewers,
@@ -442,6 +556,7 @@ export function useBoard(initial: BoardData) {
     deleteGroup,
     moveGroup,
     addItem,
+    addSubitem,
     renameItem,
     setValue,
     deleteItems,
@@ -450,6 +565,8 @@ export function useBoard(initial: BoardData) {
     placeItemLocally,
     persistItemPosition,
     restoreItems,
+    addDependency,
+    removeDependency,
     addColumn,
     updateColumn,
     resizeColumnLocally,
@@ -515,7 +632,23 @@ function useLiveBoard(
           .on("postgres_changes", { event: "DELETE", schema: "public", table }, onDelete(key));
       }
 
+      const sameDep = (a: Pick<Dependency, "item_id" | "depends_on">, b: Partial<Dependency>) =>
+        a.item_id === b.item_id && a.depends_on === b.depends_on;
       channel
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "item_dependencies", filter: byBoard }, (p) =>
+          setState((s) => {
+            const dep = p.new as Dependency;
+            return s.dependencies.some((d) => sameDep(d, dep)) ? s : { ...s, dependencies: [...s.dependencies, dep] };
+          }),
+        )
+        .on("postgres_changes", { event: "DELETE", schema: "public", table: "item_dependencies" }, (p) =>
+          setState((s) => {
+            const old = p.old as Partial<Dependency>;
+            return s.dependencies.some((d) => sameDep(d, old))
+              ? { ...s, dependencies: s.dependencies.filter((d) => !sameDep(d, old)) }
+              : s;
+          }),
+        )
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "boards", filter: `id=eq.${boardId}` }, (p) =>
           setState((s) => ({ ...s, board: { ...s.board, ...(p.new as Partial<Board>) } })),
         )
@@ -538,20 +671,22 @@ function useLiveBoard(
     // connection dropped) never arrive as events, so reload once it's listening again.
     const resync = async () => {
       const supabase = createClient();
-      const [board, columns, groups, items, updates] = await Promise.all([
+      const [board, columns, groups, items, updates, dependencies] = await Promise.all([
         supabase.from("boards").select("*").eq("id", boardId).maybeSingle(),
         supabase.from("board_columns").select("*").eq("board_id", boardId),
         supabase.from("groups").select("*").eq("board_id", boardId),
         supabase.from("items").select("*").eq("board_id", boardId).order("position"),
         supabase.from("item_updates").select("id, item_id").eq("board_id", boardId),
+        supabase.from("item_dependencies").select("*").eq("board_id", boardId),
       ]);
       // An edit still saving would be overwritten by the older copy; its own events follow.
-      if (pending.current > 0 || !board.data || columns.error || groups.error || items.error) return;
+      if (pending.current > 0 || !board.data || columns.error || groups.error || items.error || dependencies.error) return;
       setState({
         board: board.data as Board,
         columns: ([...(columns.data ?? [])] as Column[]).sort(byPosition),
         groups: [...(groups.data ?? [])].sort(byPosition),
         items: (items.data ?? []) as Item[],
+        dependencies: dependencies.data ?? [],
       });
       if (!updates.error) setUpdateIndex(new Map((updates.data ?? []).map((u) => [u.id, u.item_id])));
     };

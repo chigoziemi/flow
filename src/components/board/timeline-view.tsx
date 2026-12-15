@@ -77,6 +77,19 @@ export function TimelineView({ api, items, members, onOpenItem }: ViewProps) {
   const groups = api.groups.filter((g) => items.some((i) => i.group_id === g.id));
   const x = (iso: string) => daysBetween(span.start, iso) * dayWidth;
 
+  // Where each visible item's row starts (below the scale), for the dependency arrows.
+  const rowTops = new Map<string, number>();
+  let y = 0;
+  for (const g of groups) {
+    y += ROW; // group header
+    if (collapsed.has(g.id)) continue;
+    for (const i of items) {
+      if (i.group_id !== g.id) continue;
+      rowTops.set(i.id, y);
+      y += ROW;
+    }
+  }
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-4 px-4 md:px-8 py-3">
@@ -142,9 +155,95 @@ export function TimelineView({ api, items, members, onOpenItem }: ViewProps) {
             />
           ))}
           {groups.length === 0 && <p className="sticky left-0 px-8 py-12 text-grey">No items to show.</p>}
+          <DependencyArrows
+            api={api}
+            column={column}
+            rows={rowTops}
+            top={zoom === "months" ? 29 : 51}
+            x={x}
+            dayWidth={dayWidth}
+            width={width}
+          />
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * An arrow from the end of each item to the start of each item waiting on it.
+ * Red when the waiting item is planned to start before the other one ends.
+ */
+function DependencyArrows({
+  api,
+  column,
+  rows,
+  top,
+  x,
+  dayWidth,
+  width,
+}: {
+  api: BoardApi;
+  column: Column;
+  rows: Map<string, number>;
+  top: number;
+  x: (iso: string) => number;
+  dayWidth: number;
+  width: number;
+}) {
+  const byId = new Map(api.items.map((i) => [i.id, i]));
+  const arrows = api.dependencies.flatMap((d) => {
+    const before = byId.get(d.depends_on);
+    const after = byId.get(d.item_id);
+    const y1 = rows.get(d.depends_on);
+    const y2 = rows.get(d.item_id);
+    if (!before || !after || y1 === undefined || y2 === undefined) return [];
+    const a = rangeOf(before, column);
+    const b = rangeOf(after, column);
+    if (!a || !b) return [];
+    const x1 = x(a.to) + dayWidth;
+    const x2 = x(b.from);
+    const mid = ROW / 2;
+    const turn = Math.max(x1 + 8, Math.min(x2 - 8, x1 + 16));
+    // Forwards: across, down, across. Backwards (a clash): loop round between the rows.
+    const path =
+      x2 - 8 >= x1 + 8
+        ? `M${x1},${y1 + mid} H${turn} V${y2 + mid} H${x2 - 2}`
+        : `M${x1},${y1 + mid} h8 V${y2 > y1 ? y2 : y2 + ROW} H${x2 - 10} V${y2 + mid} H${x2 - 2}`;
+    return [{ key: `${d.item_id}:${d.depends_on}`, path, clash: b.from <= a.to, label: `${after.name} waits on ${before.name}` }];
+  });
+  if (arrows.length === 0) return null;
+
+  return (
+    <svg
+      className="pointer-events-none absolute z-[5] overflow-visible"
+      style={{ left: NAME_WIDTH, top }}
+      width={width}
+      height={1}
+      aria-hidden
+    >
+      <defs>
+        <marker id="dep-arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="var(--grey)" />
+        </marker>
+        <marker id="dep-arrow-clash" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="var(--label-oxblood)" />
+        </marker>
+      </defs>
+      {arrows.map((a) => (
+        <path
+          key={a.key}
+          d={a.path}
+          fill="none"
+          stroke={a.clash ? "var(--label-oxblood)" : "var(--grey)"}
+          strokeWidth={1.5}
+          strokeDasharray={a.clash ? "4 3" : undefined}
+          markerEnd={`url(#${a.clash ? "dep-arrow-clash" : "dep-arrow"})`}
+        >
+          <title>{a.label}</title>
+        </path>
+      ))}
+    </svg>
   );
 }
 

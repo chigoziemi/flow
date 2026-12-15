@@ -8,7 +8,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { useToast } from "@/components/ui/toast";
 import { colorVar, LABEL_COLORS } from "@/lib/colors";
 import type { Profile } from "@/lib/types";
-import { changePassword, updateProfile } from "./actions";
+import { changePassword, setEmailDigest, updateProfile } from "./actions";
 
 const AVATAR_COLORS = LABEL_COLORS.filter((c) => c !== "sand");
 
@@ -16,6 +16,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
   return (
     <div className="mt-10 space-y-8">
       <ProfileForm profile={profile} />
+      <EmailForm profile={profile} />
       <PasswordForm />
     </div>
   );
@@ -30,6 +31,42 @@ function Card({ title, hint, children }: { title: string; hint: string; children
       <p className="mt-0.5 text-sm text-grey">{hint}</p>
       <div className="mt-6">{children}</div>
     </section>
+  );
+}
+
+function EmailForm({ profile }: { profile: Profile }) {
+  const [on, setOn] = useState(profile.email_digest);
+  const [pending, startTransition] = useTransition();
+  const toast = useToast();
+
+  return (
+    <Card title="Email" hint="Flow can send you a morning summary of anything you haven't seen yet.">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={pending}
+          onChange={(e) => {
+            const next = e.target.checked;
+            setOn(next);
+            startTransition(async () => {
+              const res = await setEmailDigest(next);
+              if (res.error) {
+                setOn(!next);
+                toast(res.error);
+              } else toast(next ? "Daily digest on" : "Daily digest off");
+            });
+          }}
+          className="mt-0.5 h-4 w-4 accent-[var(--ink)]"
+        />
+        <span>
+          <span className="block text-sm font-medium">Daily email digest</span>
+          <span className="block text-sm text-grey">
+            One email each morning listing unread mentions, assignments and invites. Nothing is sent on days with nothing new.
+          </span>
+        </span>
+      </label>
+    </Card>
   );
 }
 

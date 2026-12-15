@@ -41,11 +41,11 @@ function TopBarFrame() {
 async function TopBarLoader() {
   const shell = await getShell();
   if (!shell) redirect("/login");
-  return <TopBar profile={shell.profile} workspaces={shell.workspaces} />;
+  return <TopBar profile={shell.profile} workspaces={shell.workspaces} shared={shell.sharedBoards} />;
 }
 
 async function SidebarLoader() {
   const shell = await getShell();
   if (!shell) return null;
-  return <Sidebar workspaces={shell.workspaces} meId={shell.profile.id} />;
+  return <Sidebar workspaces={shell.workspaces} shared={shell.sharedBoards} meId={shell.profile.id} />;
 }

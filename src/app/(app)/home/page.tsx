@@ -74,6 +74,32 @@ async function HomeContent() {
           </div>
         </section>
       ))}
+
+      {shell.sharedBoards.length > 0 && (
+        <section className="mt-10">
+          <div className="mb-3 flex items-center gap-2.5 border-b border-line pb-2">
+            <h2 className="font-medium">Shared with me</h2>
+            <span className="text-sm text-grey">
+              {shell.sharedBoards.length} {shell.sharedBoards.length === 1 ? "board" : "boards"}
+            </span>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+            {shell.sharedBoards.map((b) => (
+              <Link
+                key={b.id}
+                href={`/boards/${b.id}`}
+                className="group flex flex-col rounded-lg border border-line bg-paper p-4 transition-colors hover:border-ink"
+              >
+                <span className="mb-6 flex h-9 w-9 items-center justify-center rounded-md bg-ochre-tint text-ochre">
+                  <LayoutGrid size={18} />
+                </span>
+                <span className="font-medium group-hover:underline group-hover:underline-offset-2">{b.name}</span>
+                <span className="text-sm text-grey">Shared with you</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

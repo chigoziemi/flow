@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { Role } from "@/lib/types";
 
 export type InviteResult = { email: string; status: "invited" | "added" | "already" | "error"; message?: string };
 
@@ -29,45 +28,55 @@ async function myRole(workspaceId: string) {
  * password from it; people who already have an account are added straight away
  * and see a notification in Flow.
  */
+/** Splits and checks a list of addresses typed into the invite box. */
+function parseEmails(raw: string): { error: string } | { emails: string[] } {
+  const emails = [...new Set(raw.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  if (emails.length === 0) return { error: "Enter at least one email address." };
+  if (emails.length > 20) return { error: "Invite up to 20 people at a time." };
+  const bad = emails.filter((e) => !EMAIL.test(e));
+  if (bad.length) return { error: `${bad.join(", ")} ${bad.length === 1 ? "isn't" : "aren't"} a valid email address.` };
+  return { emails };
+}
+
+type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
+
+/** The account for an address: an existing one, or a new one sent the "Invite user" email. */
+async function findOrInvite(
+  admin: Admin,
+  email: string,
+  meta: Record<string, string>,
+): Promise<{ userId: string; status: "added" | "invited" } | { error: string }> {
+  const found = await admin.rpc("find_user_id_by_email", { p_email: email });
+  if (found.error) return { error: found.error.message };
+  if (found.data) return { userId: found.data, status: "added" };
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: meta });
+  if (error || !data.user) return { error: error?.message ?? "Couldn't send the invite." };
+  return { userId: data.user.id, status: "invited" };
+}
+
 export async function inviteMembers(
   workspaceId: string,
   rawEmails: string,
-  role: Exclude<Role, "owner">,
+  role: "member" | "admin",
 ): Promise<{ error: string } | { results: InviteResult[] }> {
   const me = await myRole(workspaceId);
   if (!me || me.role === "member") return { error: "Only workspace owners and admins can invite people." };
   if (role !== "member" && role !== "admin") return { error: "Choose a role." };
 
-  const emails = [...new Set(rawEmails.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
-  if (emails.length === 0) return { error: "Enter at least one email address." };
-  if (emails.length > 20) return { error: "Invite up to 20 people at a time." };
-  const bad = emails.filter((e) => !EMAIL.test(e));
-  if (bad.length) return { error: `${bad.join(", ")} ${bad.length === 1 ? "isn't" : "aren't"} a valid email address.` };
+  const parsed = parseEmails(rawEmails);
+  if ("error" in parsed) return parsed;
 
   const admin = createAdminClient();
   if (!admin) return { error: "Invites aren't set up on this server yet: SUPABASE_SECRET_KEY is missing." };
 
   const results: InviteResult[] = [];
-  for (const email of emails) {
-    const found = await admin.rpc("find_user_id_by_email", { p_email: email });
-    if (found.error) {
-      results.push({ email, status: "error", message: found.error.message });
+  for (const email of parsed.emails) {
+    const who = await findOrInvite(admin, email, { invited_to: workspaceId });
+    if ("error" in who) {
+      results.push({ email, status: "error", message: who.error });
       continue;
     }
-    let userId = found.data;
-    let status: InviteResult["status"] = "added";
-
-    if (!userId) {
-      const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-        data: { invited_to: workspaceId },
-      });
-      if (error || !data.user) {
-        results.push({ email, status: "error", message: error?.message ?? "Couldn't send the invite." });
-        continue;
-      }
-      userId = data.user.id;
-      status = "invited";
-    }
+    const { userId, status } = who;
 
     const { data: existing } = await admin
       .from("workspace_members")
@@ -96,6 +105,76 @@ export async function inviteMembers(
 
   revalidatePath("/", "layout");
   return { results };
+}
+
+/**
+ * Invites people to one board as guests: they can see and edit that board and
+ * nothing else in the workspace. Workspace owners and admins only.
+ */
+export async function inviteGuests(
+  boardId: string,
+  rawEmails: string,
+): Promise<{ error: string } | { results: InviteResult[] }> {
+  const supabase = await createClient();
+  const { data: board } = await supabase.from("boards").select("workspace_id").eq("id", boardId).maybeSingle();
+  const me = board ? await myRole(board.workspace_id) : null;
+  if (!board || !me || me.role === "member") return { error: "Only workspace owners and admins can invite guests." };
+
+  const parsed = parseEmails(rawEmails);
+  if ("error" in parsed) return parsed;
+
+  const admin = createAdminClient();
+  if (!admin) return { error: "Invites aren't set up on this server yet: SUPABASE_SECRET_KEY is missing." };
+
+  const results: InviteResult[] = [];
+  for (const email of parsed.emails) {
+    const who = await findOrInvite(admin, email, { invited_to_board: boardId });
+    if ("error" in who) {
+      results.push({ email, status: "error", message: who.error });
+      continue;
+    }
+    const { userId, status } = who;
+
+    const [{ data: member }, { data: guest }] = await Promise.all([
+      admin.from("workspace_members").select("role").eq("workspace_id", board.workspace_id).eq("user_id", userId).maybeSingle(),
+      admin.from("board_guests").select("user_id").eq("board_id", boardId).eq("user_id", userId).maybeSingle(),
+    ]);
+    if (member || guest) {
+      results.push({ email, status: "already" });
+      continue;
+    }
+
+    const added = await admin.from("board_guests").insert({ board_id: boardId, user_id: userId, invited_by: me.userId });
+    if (added.error) {
+      results.push({ email, status: "error", message: added.error.message });
+      continue;
+    }
+    await admin.from("notifications").insert({
+      user_id: userId,
+      actor_id: me.userId,
+      kind: "invited",
+      board_id: boardId,
+    });
+    results.push({ email, status });
+  }
+
+  revalidatePath("/", "layout");
+  return { results };
+}
+
+/** Takes a guest off a board (owners and admins), or lets a guest leave it. */
+export async function removeGuest(boardId: string, userId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("board_guests")
+    .delete()
+    .eq("board_id", boardId)
+    .eq("user_id", userId)
+    .select("user_id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "You can't remove this guest." };
+  revalidatePath("/", "layout");
+  return {};
 }
 
 export async function removeMember(workspaceId: string, userId: string) {

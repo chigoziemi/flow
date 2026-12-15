@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SET_PASSWORD_COOKIE } from "@/lib/set-password-cookie";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/verify", "/auth", "/f"];
+// /api/cron checks its own secret; it must not be sent to the login page.
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/verify", "/auth", "/f", "/api/cron"];
 /** The only paths a reset/invite-link session may use before it sets a password. */
 const SET_PASSWORD_PATHS = ["/reset-password", "/verify", "/auth"];
 

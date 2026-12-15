@@ -231,12 +231,14 @@ export function BoardView({ initial }: { initial: BoardData }) {
 
   function deleteSelected() {
     const ids = [...liveSelected];
-    const removed = items.filter((i) => liveSelected.has(i.id));
+    const removed = api.withSubitems(ids);
+    const gone = new Set(removed.map((i) => i.id));
+    const links = api.dependencies.filter((d) => gone.has(d.item_id) || gone.has(d.depends_on));
     void api.deleteItems(ids).then((ok) => {
       if (ok)
         toast(`Deleted ${ids.length} ${ids.length === 1 ? "item" : "items"}`, {
           label: "Undo",
-          run: () => void api.restoreItems(removed),
+          run: () => void api.restoreItems(removed, links),
         });
     });
     setSelected(new Set());
@@ -247,7 +249,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
       <BoardHeader
         name={board.name}
         description={board.description}
-        workspaceName={initial.workspace.name}
+        workspaceName={initial.workspace?.name ?? "Shared with you"}
         boardId={board.id}
         onRename={(name) => api.updateBoard({ name })}
         onDescribe={(description) => api.updateBoard({ description: description || null })}
@@ -407,6 +409,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
           me={initial.me}
           myRole={initial.myRole}
           onClose={closeItemPanel}
+          onOpenItem={openItemPanel}
         />
       )}
     </div>
@@ -439,7 +442,7 @@ function BoardHeader({
   onDescribe: (d: string) => void;
   view: ViewKind;
   onView: (v: ViewKind) => void;
-  workspace: { id: string; name: string };
+  workspace: { id: string; name: string } | null;
   me: Member;
   myRole: Role;
   viewers: Member[];
@@ -453,6 +456,8 @@ function BoardHeader({
   const [pending, startTransition] = useTransition();
   const anchor = useRef<HTMLButtonElement>(null);
   const toast = useToast();
+  const guest = myRole === "guest";
+  const canInvite = myRole === "owner" || myRole === "admin";
 
   return (
     <header className="relative bg-paper px-4 pt-5 md:px-8">
@@ -468,24 +473,34 @@ function BoardHeader({
             <span className="ml-2 hidden text-xs text-grey sm:inline">viewing now</span>
           </div>
         )}
-        <button
-          type="button"
-          onClick={onAutomate}
-          aria-label="Automate"
-          className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-wash"
-        >
-          <Zap size={15} /> <span className="hidden sm:inline">Automate</span>
-        </button>
+        {!guest && (
+          <button
+            type="button"
+            onClick={onAutomate}
+            aria-label="Automate"
+            className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-wash"
+          >
+            <Zap size={15} /> <span className="hidden sm:inline">Automate</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setMembers(true)}
-          aria-label={myRole === "member" ? "Members" : "Invite"}
+          aria-label={canInvite ? "Invite" : "People"}
           className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-wash"
         >
-          <UserPlus size={15} /> <span className="hidden sm:inline">{myRole === "member" ? "Members" : "Invite"}</span>
+          <UserPlus size={15} /> <span className="hidden sm:inline">{canInvite ? "Invite" : "People"}</span>
         </button>
       </div>
-      {members && <MembersDialog workspace={workspace} myRole={myRole} meId={me.id} onClose={() => setMembers(false)} />}
+      {members && (
+        <MembersDialog
+          workspace={workspace}
+          board={{ id: boardId, name }}
+          myRole={myRole}
+          meId={me.id}
+          onClose={() => setMembers(false)}
+        />
+      )}
       {duplicating && <DuplicateBoardDialog boardId={boardId} name={name} onClose={() => setDuplicating(false)} />}
       <p className="text-sm text-grey">{workspaceName}</p>
       <div className="-ml-1.5 mt-0.5 flex items-center gap-2">
@@ -506,15 +521,17 @@ function BoardHeader({
           <MoreHorizontal size={18} />
         </button>
         <Popover anchorRef={anchor} open={menu} onClose={() => setMenu(false)} className="w-52 p-1.5">
-          <MenuItem
-            icon={<CopyPlus size={14} />}
-            onClick={() => {
-              setMenu(false);
-              setDuplicating(true);
-            }}
-          >
-            Duplicate board
-          </MenuItem>
+          {!guest && (
+            <MenuItem
+              icon={<CopyPlus size={14} />}
+              onClick={() => {
+                setMenu(false);
+                setDuplicating(true);
+              }}
+            >
+              Duplicate board
+            </MenuItem>
+          )}
           <MenuItem
             icon={<Download size={14} />}
             onClick={() => {
@@ -524,7 +541,8 @@ function BoardHeader({
           >
             Export to CSV
           </MenuItem>
-          <MenuDivider />
+          {!guest && <MenuDivider />}
+          {!guest && (
           <MenuItem
             danger
             icon={<Trash2 size={14} />}
@@ -539,6 +557,7 @@ function BoardHeader({
           >
             {pending ? "Deleting…" : "Delete board"}
           </MenuItem>
+          )}
         </Popover>
       </div>
       <div className="-ml-1.5 mt-1 max-w-2xl">

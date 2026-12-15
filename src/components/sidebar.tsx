@@ -23,7 +23,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { createDashboard, createWorkspace, deleteWorkspace, renameWorkspace } from "@/app/(app)/actions";
 import { NewBoardDialog } from "./new-board-dialog";
 import { colorVar } from "@/lib/colors";
-import type { WorkspaceWithBoards } from "@/lib/data";
+import type { SharedBoard, WorkspaceWithBoards } from "@/lib/data";
 import { MembersDialog } from "./members-dialog";
 import { useMobileNav } from "./mobile-nav";
 import { EditableText } from "./ui/editable-text";
@@ -31,7 +31,9 @@ import { MenuItem, Popover } from "./ui/popover";
 import { useToast } from "./ui/toast";
 import { useConfirm } from "./ui/confirm";
 
-export function Sidebar({ workspaces, meId }: { workspaces: WorkspaceWithBoards[]; meId: string }) {
+type NavProps = { workspaces: WorkspaceWithBoards[]; shared: SharedBoard[]; meId: string };
+
+export function Sidebar({ workspaces, shared, meId }: NavProps) {
   const [collapsed, setCollapsed] = useState(false);
   const { open, setOpen } = useMobileNav();
 
@@ -50,16 +52,16 @@ export function Sidebar({ workspaces, meId }: { workspaces: WorkspaceWithBoards[
         </aside>
       ) : (
         <aside className="scroll-quiet hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-paper md:flex">
-          <SidebarBody workspaces={workspaces} meId={meId} onCollapse={() => setCollapsed(true)} />
+          <SidebarBody workspaces={workspaces} shared={shared} meId={meId} onCollapse={() => setCollapsed(true)} />
         </aside>
       )}
-      {open && <MobileDrawer workspaces={workspaces} meId={meId} onClose={() => setOpen(false)} />}
+      {open && <MobileDrawer workspaces={workspaces} shared={shared} meId={meId} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 /** The sidebar as a slide-in drawer on small screens. */
-function MobileDrawer({ workspaces, meId, onClose }: { workspaces: WorkspaceWithBoards[]; meId: string; onClose: () => void }) {
+function MobileDrawer({ workspaces, shared, meId, onClose }: NavProps & { onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -81,7 +83,7 @@ function MobileDrawer({ workspaces, meId, onClose }: { workspaces: WorkspaceWith
           if ((e.target as HTMLElement).closest("a")) onClose();
         }}
       >
-        <SidebarBody workspaces={workspaces} meId={meId} onClose={onClose} />
+        <SidebarBody workspaces={workspaces} shared={shared} meId={meId} onClose={onClose} />
       </aside>
     </div>
   );
@@ -89,12 +91,11 @@ function MobileDrawer({ workspaces, meId, onClose }: { workspaces: WorkspaceWith
 
 function SidebarBody({
   workspaces,
+  shared,
   meId,
   onCollapse,
   onClose,
-}: {
-  workspaces: WorkspaceWithBoards[];
-  meId: string;
+}: NavProps & {
   onCollapse?: () => void;
   onClose?: () => void;
 }) {
@@ -168,6 +169,29 @@ function SidebarBody({
             meId={meId}
           />
         ))}
+
+        {shared.some((b) => b.name.toLowerCase().includes(q)) && (
+          <div className="pt-2">
+            <p className="px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-grey">Shared with me</p>
+            <ul className="space-y-px">
+              {shared
+                .filter((b) => b.name.toLowerCase().includes(q))
+                .map((b) => (
+                  <li key={b.id}>
+                    <Link
+                      href={`/boards/${b.id}`}
+                      className={`flex items-center gap-2.5 rounded-md py-1.5 pl-4 pr-2 text-sm hover:bg-wash ${
+                        pathname === `/boards/${b.id}` ? "bg-ochre-tint font-medium" : ""
+                      }`}
+                    >
+                      <LayoutGrid size={15} className="shrink-0 opacity-60" />
+                      <span className="truncate">{b.name}</span>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        )}
 
         {addingWorkspace ? (
           <div className="px-2 py-1">

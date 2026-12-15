@@ -3,7 +3,7 @@
 import { FileText, Gauge, LayoutGrid, MessageCircle, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { WorkspaceWithBoards } from "@/lib/data";
+import type { SharedBoard, WorkspaceWithBoards } from "@/lib/data";
 import { plain } from "@/lib/mentions";
 import { createClient } from "@/lib/supabase/client";
 
@@ -30,7 +30,15 @@ function likePattern(q: string) {
 }
 
 /** Search everything you can see: boards, dashboards, items and updates. */
-export function SearchDialog({ workspaces, onClose }: { workspaces: WorkspaceWithBoards[]; onClose: () => void }) {
+export function SearchDialog({
+  workspaces,
+  shared = [],
+  onClose,
+}: {
+  workspaces: WorkspaceWithBoards[];
+  shared?: SharedBoard[];
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [remote, setRemote] = useState<{ q: string; results: Result[] }>({ q: "", results: [] });
@@ -50,8 +58,12 @@ export function SearchDialog({ workspaces, onClose }: { workspaces: WorkspaceWit
       ...ws.dashboards
         .filter((d) => d.name.toLowerCase().includes(needle))
         .map((d): Result => ({ key: `d${d.id}`, kind: "dashboard", title: d.name, detail: ws.name, href: `/dashboards/${d.id}` })),
-    ]);
-  }, [q, workspaces]);
+    ]).concat(
+      shared
+        .filter((b) => b.name.toLowerCase().includes(needle))
+        .map((b): Result => ({ key: `b${b.id}`, kind: "board", title: b.name, detail: "Shared with me", href: `/boards/${b.id}` })),
+    );
+  }, [q, workspaces, shared]);
 
   useEffect(() => {
     latest.current = q;

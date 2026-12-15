@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   GripVertical,
+  ListTree,
   MessageCircle,
   MoreHorizontal,
   Palette,
@@ -19,7 +20,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { colorVar, LABEL_COLORS, onColor } from "@/lib/colors";
 import { COLUMN_TYPES, type Column, type ColumnType, type Group, type Item, type Member } from "@/lib/types";
 import { EditableText } from "../ui/editable-text";
@@ -55,6 +56,15 @@ export function GroupSection(props: Props) {
   const { api, group, items, isFirst, isLast, newGroupId } = props;
   const template = gridTemplate(api.columns);
   const color = colorVar(group.color);
+  // Items whose subitems are showing.
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggleOpen = (id: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   return (
     <section className="mb-9">
@@ -73,9 +83,31 @@ export function GroupSection(props: Props) {
         <div role="table" aria-label={group.title}>
           <HeaderRow {...props} template={template} color={color} />
           <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-            {items.map((item) => (
-              <ItemRow key={item.id} {...props} item={item} template={template} color={color} />
-            ))}
+            {items.map((item) => {
+              const subitems = api.subitemsByParent.get(item.id) ?? [];
+              const expanded = open.has(item.id);
+              return (
+                <Fragment key={item.id}>
+                  <ItemRow
+                    {...props}
+                    item={item}
+                    template={template}
+                    color={color}
+                    subitemCount={subitems.length}
+                    expanded={expanded}
+                    onToggleSubitems={() => toggleOpen(item.id)}
+                  />
+                  {expanded && (
+                    <>
+                      {subitems.map((sub) => (
+                        <ItemRow key={sub.id} {...props} item={sub} template={template} color={color} isSubitem />
+                      ))}
+                      <AddSubitemRow api={api} parent={item} template={template} color={color} />
+                    </>
+                  )}
+                </Fragment>
+              );
+            })}
           </SortableContext>
           <AddItemRow api={api} group={group} template={template} color={color} />
           <SummaryRow columns={api.columns} items={items} template={template} />
@@ -434,46 +466,93 @@ function ItemRow({
   onOpenItem,
   template,
   color,
-}: Props & { item: Item; template: string; color: string }) {
+  isSubitem = false,
+  subitemCount = 0,
+  expanded = false,
+  onToggleSubitems,
+}: Props & {
+  item: Item;
+  template: string;
+  color: string;
+  isSubitem?: boolean;
+  subitemCount?: number;
+  expanded?: boolean;
+  onToggleSubitems?: () => void;
+}) {
   const updates = api.updateCounts.get(item.id) ?? 0;
+  // Subitems aren't dragged: they stay with their parent.
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     data: { type: "item", groupId: item.group_id },
-    disabled: dragDisabled,
+    disabled: dragDisabled || isSubitem,
   });
   const isSelected = selected.has(item.id);
-  const bg = isSelected ? "bg-select" : "bg-paper";
+  const bg = isSelected ? "bg-select" : isSubitem ? "bg-cream" : "bg-paper";
 
   return (
     <div
-      ref={setNodeRef}
+      ref={isSubitem ? undefined : setNodeRef}
       role="row"
       className={`group/row grid w-max text-sm ${isDragging ? "opacity-40" : ""}`}
-      style={{ gridTemplateColumns: template, transform: CSS.Translate.toString(transform), transition }}
+      style={{
+        gridTemplateColumns: template,
+        transform: isSubitem ? undefined : CSS.Translate.toString(transform),
+        transition: isSubitem ? undefined : transition,
+      }}
     >
       <div
         role="cell"
         className={`sticky left-0 z-10 flex h-9 items-center border-b border-r border-line ${bg} group-hover/row:bg-wash`}
-        style={{ boxShadow: `inset 6px 0 0 ${color}` }}
+        style={{ boxShadow: `inset 6px 0 0 ${isSubitem ? `color-mix(in srgb, ${color} 45%, transparent)` : color}` }}
       >
+        {isSubitem && <span className="w-7 shrink-0 self-stretch border-r border-line" aria-hidden />}
         <span className="flex w-[42px] shrink-0 items-center justify-center pl-1.5">
           <RowCheckbox checked={isSelected} label={`Select ${item.name}`} onChange={() => onToggle(item.id)} />
         </span>
-        <button
-          ref={setActivatorNodeRef}
-          type="button"
-          {...attributes}
-          {...listeners}
-          aria-label={`Drag ${item.name}`}
-          disabled={dragDisabled}
-          className="-ml-1 cursor-grab touch-none rounded p-0.5 text-soft opacity-0 hover:text-ink group-hover/row:opacity-100 focus:opacity-100 disabled:cursor-default disabled:opacity-0"
-        >
-          <GripVertical size={14} />
-        </button>
+        {!isSubitem && (
+          <button
+            ref={setActivatorNodeRef}
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag ${item.name}`}
+            disabled={dragDisabled}
+            className="-ml-1 cursor-grab touch-none rounded p-0.5 text-soft opacity-0 hover:text-ink group-hover/row:opacity-100 focus:opacity-100 disabled:cursor-default disabled:opacity-0"
+          >
+            <GripVertical size={14} />
+          </button>
+        )}
+        {!isSubitem && (
+          <button
+            type="button"
+            onClick={onToggleSubitems}
+            aria-expanded={expanded}
+            aria-label={
+              subitemCount
+                ? `${expanded ? "Hide" : "Show"} ${subitemCount} ${subitemCount === 1 ? "subitem" : "subitems"} of ${item.name}`
+                : `Add a subitem to ${item.name}`
+            }
+            title={subitemCount ? undefined : "Add subitem"}
+            className={`flex h-6 shrink-0 items-center gap-0.5 rounded px-0.5 text-xs hover:bg-wash ${
+              subitemCount || expanded
+                ? "text-grey"
+                : "text-soft opacity-0 group-hover/row:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+            }`}
+          >
+            {subitemCount ? (
+              <>
+                {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                {subitemCount}
+              </>
+            ) : (
+              <ListTree size={14} />
+            )}
+          </button>
+        )}
         <EditableText
           value={item.name}
           onSave={(name) => api.renameItem(item.id, name)}
-          className="min-w-0 flex-1"
+          className={`min-w-0 flex-1 ${isSubitem ? "pl-1 text-[13px]" : ""}`}
           inputClassName="mr-2 flex-1"
         />
         <button
@@ -519,6 +598,43 @@ export function DragPreview({ item, color }: { item: Item; color: string }) {
       style={{ boxShadow: `inset 6px 0 0 ${color}, 0 8px 24px rgba(0,0,0,0.18)` }}
     >
       <span className="truncate">{item.name}</span>
+    </div>
+  );
+}
+
+function AddSubitemRow({ api, parent, template, color }: { api: BoardApi; parent: Item; template: string; color: string }) {
+  const [value, setValue] = useState("");
+
+  function submit() {
+    const name = value.trim();
+    if (!name) return;
+    api.addSubitem(parent.id, name.slice(0, 255));
+    setValue("");
+  }
+
+  return (
+    <div className="grid w-max" style={{ gridTemplateColumns: template }}>
+      <div
+        className="sticky left-0 z-10 flex h-9 items-center border-b border-r border-line bg-cream"
+        style={{ boxShadow: `inset 6px 0 0 color-mix(in srgb, ${color} 45%, transparent)` }}
+      >
+        <span className="w-7 shrink-0 self-stretch border-r border-line" aria-hidden />
+        <span className="w-[42px] shrink-0" />
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submit();
+            if (e.key === "Escape") setValue("");
+          }}
+          onBlur={submit}
+          autoFocus={!api.subitemsByParent.get(parent.id)?.length}
+          placeholder="+ Add subitem"
+          aria-label={`Add a subitem to ${parent.name}`}
+          className="mr-2 h-7 flex-1 rounded border border-transparent bg-transparent px-1.5 text-[13px] outline-none placeholder:text-soft hover:border-line focus:border-ink"
+        />
+      </div>
+      <div style={{ gridColumn: "2 / -1" }} />
     </div>
   );
 }

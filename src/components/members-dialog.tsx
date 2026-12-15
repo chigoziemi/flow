@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { inviteMembers, removeMember, type InviteResult } from "@/app/(app)/members/actions";
+import { inviteGuests, inviteMembers, removeGuest, removeMember, type InviteResult } from "@/app/(app)/members/actions";
 import { createClient } from "@/lib/supabase/client";
 import type { Member, Role } from "@/lib/types";
 import { Avatar } from "./ui/avatar";
@@ -12,10 +12,19 @@ import { useConfirm } from "./ui/confirm";
 
 type Row = Member & { role: Role };
 
-const ROLE_LABEL: Record<Role, string> = { owner: "Owner", admin: "Admin", member: "Member" };
+const ROLE_LABEL: Record<Role, string> = { owner: "Owner", admin: "Admin", member: "Member", guest: "Guest" };
 
-async function fetchMembers(workspaceId: string): Promise<Row[]> {
+async function fetchMembers(workspaceId: string | null, boardId?: string): Promise<Row[]> {
   const supabase = createClient();
+  // On a board: its workspace's members and its guests, in one call guests may make too.
+  if (boardId) {
+    const { data } = await supabase.rpc("board_people", { p_board_id: boardId });
+    const order: Record<string, number> = { owner: 0, admin: 1, member: 2, guest: 3 };
+    return (data ?? [])
+      .map((p) => ({ ...p, role: p.role as Role }))
+      .sort((a, b) => order[a.role] - order[b.role]);
+  }
+  if (!workspaceId) return [];
   const { data: links } = await supabase
     .from("workspace_members")
     .select("user_id, role, created_at")
@@ -31,14 +40,20 @@ async function fetchMembers(workspaceId: string): Promise<Row[]> {
   });
 }
 
-/** Who's in a workspace, and (for owners and admins) a form to invite more people. */
+/**
+ * Who's in a workspace, and (for owners and admins) a form to invite more people.
+ * Opened from a board, it also lists that board's guests and can invite guests.
+ * A guest (workspace null) only sees the people on the board.
+ */
 export function MembersDialog({
   workspace,
+  board,
   myRole,
   meId,
   onClose,
 }: {
-  workspace: { id: string; name: string };
+  workspace: { id: string; name: string } | null;
+  board?: { id: string; name: string };
   myRole: Role;
   meId: string;
   onClose: () => void;
@@ -46,17 +61,20 @@ export function MembersDialog({
   const ask = useConfirm();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [emails, setEmails] = useState("");
-  const [role, setRole] = useState<"member" | "admin">("member");
+  const [role, setRole] = useState<"member" | "admin" | "guest">("member");
   const [results, setResults] = useState<InviteResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const toast = useToast();
-  const canInvite = myRole === "owner" || myRole === "admin";
+  const canInvite = Boolean(workspace) && (myRole === "owner" || myRole === "admin");
+  const title = workspace ? workspace.name : (board?.name ?? "");
+  const workspaceId = workspace?.id ?? null;
+  const boardId = board?.id;
 
   const load = useCallback(
-    () => fetchMembers(workspace.id).then(setRows),
-    [workspace.id],
+    () => fetchMembers(workspaceId, boardId).then(setRows),
+    [workspaceId, boardId],
   );
 
   useEffect(() => {
@@ -74,7 +92,12 @@ export function MembersDialog({
     setError(null);
     setResults(null);
     startTransition(async () => {
-      const res = await inviteMembers(workspace.id, emails, role);
+      const res =
+        role === "guest" && board
+          ? await inviteGuests(board.id, emails)
+          : workspace && role !== "guest"
+            ? await inviteMembers(workspace.id, emails, role)
+            : { error: "Choose a role." };
       if ("error" in res) {
         setError(res.error);
         return;
@@ -88,14 +111,20 @@ export function MembersDialog({
 
   async function remove(row: Row) {
     const self = row.id === meId;
+    const asGuest = row.role === "guest" && board;
+    const place = asGuest ? `the "${board.name}" board` : `"${workspace?.name}" and its boards`;
     const ok = await ask(
       self
-        ? { title: `Leave "${workspace.name}"?`, message: "You'll lose access to its boards.", confirmLabel: "Leave" }
-        : { title: `Remove ${row.full_name || row.email}?`, message: `They'll lose access to "${workspace.name}" and its boards.`, confirmLabel: "Remove" },
+        ? { title: `Leave ${asGuest ? `"${board.name}"` : `"${workspace?.name}"`}?`, message: `You'll lose access to ${asGuest ? "this board" : "its boards"}.`, confirmLabel: "Leave" }
+        : { title: `Remove ${row.full_name || row.email}?`, message: `They'll lose access to ${place}.`, confirmLabel: "Remove" },
     );
     if (!ok) return;
     startTransition(async () => {
-      const res = await removeMember(workspace.id, row.id);
+      const res = asGuest
+        ? await removeGuest(board.id, row.id)
+        : workspace
+          ? await removeMember(workspace.id, row.id)
+          : { error: "You can't remove this person." };
       if (res.error) {
         toast(res.error);
         return;
@@ -123,9 +152,15 @@ export function MembersDialog({
         <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
           <div>
             <h2 id="members-title" className="font-serif text-2xl">
-              {canInvite ? "Invite to" : "Members of"} {workspace.name}
+              {canInvite ? "Invite to" : workspace ? "Members of" : "People on"} {title}
             </h2>
-            <p className="mt-0.5 text-sm text-grey">Everyone here can see and edit all of this workspace&apos;s boards.</p>
+            <p className="mt-0.5 text-sm text-grey">
+              {workspace
+                ? board
+                  ? "Members can see and edit all of this workspace\u2019s boards. Guests see only this board."
+                  : "Everyone here can see and edit all of this workspace\u2019s boards."
+                : "You were invited to this board as a guest."}
+            </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-grey hover:bg-wash">
             <X size={20} />
@@ -148,16 +183,21 @@ export function MembersDialog({
               />
               <select
                 value={role}
-                onChange={(e) => setRole(e.target.value as "member" | "admin")}
+                onChange={(e) => setRole(e.target.value as "member" | "admin" | "guest")}
                 aria-label="Role"
                 className="rounded-md border border-line bg-paper px-2 text-sm outline-none focus:border-ink"
               >
                 <option value="member">Member</option>
                 <option value="admin">Admin</option>
+                {board && <option value="guest">Guest (this board only)</option>}
               </select>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-grey">Admins can also invite and remove people.</p>
+              <p className="text-xs text-grey">
+                {role === "guest"
+                  ? "Guests can edit this board only. They don\u2019t see the rest of the workspace."
+                  : "Admins can also invite and remove people."}
+              </p>
               <button
                 type="submit"
                 disabled={pending || !emails.trim()}
@@ -189,13 +229,14 @@ export function MembersDialog({
 
         <div className="scroll-quiet max-h-[40vh] overflow-y-auto px-3 py-3">
           <p className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-grey">
-            {rows ? `${rows.length} ${rows.length === 1 ? "member" : "members"}` : "Members"}
+            {rows ? `${rows.length} ${rows.length === 1 ? "person" : "people"}` : "People"}
           </p>
           {rows === null && <p className="px-3 py-2 text-sm text-grey">Loading…</p>}
           <ul>
             {rows?.map((r) => {
               const self = r.id === meId;
-              const canRemove = r.role !== "owner" && (self || canInvite);
+              // Guests can only leave; they can't remove anyone else.
+              const canRemove = r.role !== "owner" && (self ? myRole !== "guest" || r.role === "guest" : canInvite);
               return (
                 <li key={r.id} className="flex items-center gap-3 rounded-md px-3 py-2 hover:bg-wash">
                   <Avatar member={r} size={32} />
