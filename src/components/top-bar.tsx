@@ -1,23 +1,63 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { LogOut, Menu, Search } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { WorkspaceWithBoards } from "@/lib/data";
+import type { Profile } from "@/lib/types";
 import { Logo } from "./logo";
+import { useMobileNav } from "./mobile-nav";
 import { NotificationBell } from "./notifications";
+import { SearchDialog } from "./search-dialog";
 import { Avatar } from "./ui/avatar";
 import { Popover } from "./ui/popover";
-import type { Profile } from "@/lib/types";
 
-export function TopBar({ profile }: { profile: Profile }) {
+export function TopBar({ profile, workspaces }: { profile: Profile; workspaces: WorkspaceWithBoards[] }) {
   const [open, setOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
+  const nav = useMobileNav();
+
+  // Ctrl/⌘ K opens search from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between bg-nav-bg px-4 text-nav-fg">
-      <Link href="/home" className="rounded no-underline" aria-label="Flow home">
-        <Logo />
-      </Link>
+    <header className="flex h-12 shrink-0 items-center justify-between gap-3 bg-nav-bg px-3 text-nav-fg sm:px-4">
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => nav.setOpen(true)}
+          aria-label="Open navigation"
+          className="rounded-md p-1.5 hover:bg-current/10 md:hidden"
+        >
+          <Menu size={20} />
+        </button>
+        <Link href="/home" className="rounded no-underline" aria-label="Flow home">
+          <Logo />
+        </Link>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setSearching(true)}
+        aria-label="Search"
+        aria-keyshortcuts="Control+K Meta+K"
+        className="ml-auto flex h-8 items-center gap-2 rounded-md px-2 text-sm opacity-80 hover:bg-current/10 hover:opacity-100 sm:ml-0 sm:w-72 sm:border sm:border-current/20 sm:px-3"
+      >
+        <Search size={16} />
+        <span className="hidden flex-1 text-left sm:block">Search</span>
+        <kbd className="hidden font-mono text-[11px] opacity-70 sm:block">Ctrl K</kbd>
+      </button>
+
       <div className="flex items-center gap-3">
         <NotificationBell userId={profile.id} />
         <button
@@ -44,6 +84,7 @@ export function TopBar({ profile }: { profile: Profile }) {
           </button>
         </form>
       </Popover>
+      {searching && <SearchDialog workspaces={workspaces} onClose={() => setSearching(false)} />}
     </header>
   );
 }
