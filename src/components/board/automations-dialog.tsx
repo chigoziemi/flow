@@ -9,6 +9,7 @@ import { timeAgo } from "@/lib/time";
 import type { Automation, AutomationAction, AutomationTrigger, Column, ColumnType, ItemData, Member } from "@/lib/types";
 import { useToast } from "../ui/toast";
 import type { BoardApi } from "./use-board";
+import { useConfirm } from "../ui/confirm";
 
 const MAX_AUTOMATIONS = 25;
 
@@ -82,6 +83,7 @@ export function describeAction(api: BoardApi, a: AutomationAction, members: Memb
 // ---------------- Dialog ----------------
 
 export function AutomationsDialog({ api, members, onClose }: { api: BoardApi; members: Member[]; onClose: () => void }) {
+  const ask = useConfirm();
   const [list, setList] = useState<Automation[] | null>(null);
   const [composing, setComposing] = useState(false);
   const toast = useToast();
@@ -131,7 +133,7 @@ export function AutomationsDialog({ api, members, onClose }: { api: BoardApi; me
   }
 
   async function remove(a: Automation) {
-    if (!confirm("Delete this automation?")) return;
+    if (!(await ask({ title: "Delete this automation?", message: "It stops running straight away." }))) return;
     setList((l) => l?.filter((x) => x.id !== a.id) ?? l);
     const { error } = await createClient().from("automations").delete().eq("id", a.id);
     if (error) {

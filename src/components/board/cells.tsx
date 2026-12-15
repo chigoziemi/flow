@@ -10,6 +10,7 @@ import { Popover } from "../ui/popover";
 import { fileUrl, removeStoredFiles, uploadItemFile } from "@/lib/files";
 import { asFiles, asPeople, displayLink, EMAIL_RE, formatBytes, normalizeLink } from "@/lib/values";
 import { useToast } from "../ui/toast";
+import { useConfirm } from "../ui/confirm";
 
 type Value = ItemData[string] | undefined;
 
@@ -690,7 +691,7 @@ function FileCell({ value, onChange, boardId, itemId }: CellProps) {
         ref={anchor}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-label={files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "Add files"}
+        aria-label={files.length === 0 ? "Add files" : files.length === 1 ? `File: ${files[0].name}` : `${files.length} files`}
         className="group/file flex h-full w-full items-center justify-center gap-1 px-2 text-[13px] hover:bg-wash"
       >
         {files.length === 0 ? (
@@ -723,6 +724,7 @@ export function FileList({
   itemId: string;
   onChange: (value: FileValue[] | null) => void;
 }) {
+  const ask = useConfirm();
   const [uploading, setUploading] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const latest = useRef(files);
@@ -799,8 +801,8 @@ export function FileList({
               <button
                 type="button"
                 aria-label={`Remove ${f.name}`}
-                onClick={() => {
-                  if (confirm(`Remove "${f.name}"? The file will be deleted.`)) remove(f);
+                onClick={async () => {
+                  if (await ask({ title: `Remove "${f.name}"?`, message: "The file will be deleted.", confirmLabel: "Remove" })) remove(f);
                 }}
                 className="rounded p-0.5 text-grey hover:text-oxblood"
               >

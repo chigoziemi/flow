@@ -346,6 +346,68 @@ export type Database = {
           },
         ]
       }
+      item_activity: {
+        Row: {
+          actor_id: string | null
+          automated: boolean
+          board_id: string
+          column_id: string | null
+          created_at: string
+          id: string
+          item_id: string
+          kind: string
+          new_value: Json | null
+          old_value: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          automated?: boolean
+          board_id: string
+          column_id?: string | null
+          created_at?: string
+          id?: string
+          item_id: string
+          kind: string
+          new_value?: Json | null
+          old_value?: Json | null
+        }
+        Update: {
+          actor_id?: string | null
+          automated?: boolean
+          board_id?: string
+          column_id?: string | null
+          created_at?: string
+          id?: string
+          item_id?: string
+          kind?: string
+          new_value?: Json | null
+          old_value?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "item_activity_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "item_activity_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "item_activity_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       item_updates: {
         Row: {
           author_id: string
@@ -571,11 +633,19 @@ export type Database = {
         Returns: undefined
       }
       find_user_id_by_email: { Args: { p_email: string }; Returns: string }
+      duplicate_board: {
+        Args: { p_board_id: string; p_with_items?: boolean }
+        Returns: string
+      }
       ensure_default_workspace: {
         Args: Record<PropertyKey, never>
         Returns: string
       }
       get_public_form: { Args: { p_form_id: string }; Returns: Json }
+      my_work: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Tables"]["items"]["Row"][]
+      }
       set_item_value: {
         Args: { p_column_id: string; p_item_id: string; p_value: Json }
         Returns: undefined

@@ -12,6 +12,7 @@ import { EditableText } from "../ui/editable-text";
 import { MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { Battery, BarList, breakdown, DeadlineList, SliceTable, StatTile } from "./widgets";
+import { useConfirm } from "../ui/confirm";
 
 const TYPES: { type: WidgetType; label: string; hint: string }[] = [
   { type: "number", label: "Number", hint: "Count items, or add up a Numbers column" },
@@ -35,6 +36,7 @@ function candidates(type: WidgetType, agg: Widget["agg"], columns: Column[]): { 
 }
 
 export function DashboardView({ initial }: { initial: DashboardData }) {
+  const ask = useConfirm();
   const [widgets, setWidgets] = useState<Widget[]>(initial.dashboard.widgets);
   const [editing, setEditing] = useState<Widget | "new" | null>(null);
   const [refreshing, startRefresh] = useTransition();
@@ -89,8 +91,8 @@ export function DashboardView({ initial }: { initial: DashboardData }) {
                 data={data}
                 onEdit={() => setEditing(w)}
                 onResize={() => void save(widgets.map((x) => (x.id === w.id ? { ...x, width: x.width === 2 ? 1 : 2 } : x)))}
-                onRemove={() => {
-                  if (confirm(`Remove "${w.title}" from this dashboard?`)) void save(widgets.filter((x) => x.id !== w.id));
+                onRemove={async () => {
+                  if (await ask({ title: `Remove "${w.title}"?`, message: "Only the widget is removed; your boards aren't affected.", confirmLabel: "Remove" })) void save(widgets.filter((x) => x.id !== w.id));
                 }}
               />
             ))}
@@ -128,6 +130,7 @@ function DashboardHeader({
   onRefresh: () => void;
   onAdd: () => void;
 }) {
+  const ask = useConfirm();
   const [menu, setMenu] = useState(false);
   const [, startTransition] = useTransition();
   const anchor = useRef<HTMLButtonElement>(null);
@@ -168,9 +171,9 @@ function DashboardHeader({
               <MenuItem
                 danger
                 icon={<Trash2 size={14} />}
-                onClick={() => {
+                onClick={async () => {
                   setMenu(false);
-                  if (!confirm(`Delete the "${name}" dashboard? Your boards aren't affected.`)) return;
+                  if (!(await ask({ title: `Delete the "${name}" dashboard?`, message: "Your boards aren't affected.", confirmLabel: "Delete dashboard" }))) return;
                   startTransition(async () => {
                     const res = await deleteDashboard(id);
                     if (res?.error) toast(res.error);

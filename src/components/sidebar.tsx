@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Gauge,
   Home,
+  ListChecks,
   LayoutGrid,
   MoreHorizontal,
   PanelLeftClose,
@@ -14,47 +15,99 @@ import {
   Trash2,
   Pencil,
   UserPlus,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { createDashboard, createWorkspace, deleteWorkspace, renameWorkspace } from "@/app/(app)/actions";
 import { NewBoardDialog } from "./new-board-dialog";
 import { colorVar } from "@/lib/colors";
 import type { WorkspaceWithBoards } from "@/lib/data";
 import { MembersDialog } from "./members-dialog";
+import { useMobileNav } from "./mobile-nav";
 import { EditableText } from "./ui/editable-text";
 import { MenuItem, Popover } from "./ui/popover";
 import { useToast } from "./ui/toast";
+import { useConfirm } from "./ui/confirm";
 
 export function Sidebar({ workspaces, meId }: { workspaces: WorkspaceWithBoards[]; meId: string }) {
-  const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const { open, setOpen } = useMobileNav();
+
+  return (
+    <>
+      {collapsed ? (
+        <aside className="hidden w-12 shrink-0 flex-col items-center gap-2 border-r border-line bg-paper py-3 md:flex">
+          <button
+            type="button"
+            onClick={() => setCollapsed(false)}
+            aria-label="Expand sidebar"
+            className="rounded-md p-1.5 hover:bg-wash"
+          >
+            <PanelLeftOpen size={18} />
+          </button>
+        </aside>
+      ) : (
+        <aside className="scroll-quiet hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-paper md:flex">
+          <SidebarBody workspaces={workspaces} meId={meId} onCollapse={() => setCollapsed(true)} />
+        </aside>
+      )}
+      {open && <MobileDrawer workspaces={workspaces} meId={meId} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** The sidebar as a slide-in drawer on small screens. */
+function MobileDrawer({ workspaces, meId, onClose }: { workspaces: WorkspaceWithBoards[]; meId: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 md:hidden">
+      <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation"
+        className="scroll-quiet absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-paper shadow-[12px_0_40px_rgba(0,0,0,0.2)]"
+        // Following any link closes the drawer.
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a")) onClose();
+        }}
+      >
+        <SidebarBody workspaces={workspaces} meId={meId} onClose={onClose} />
+      </aside>
+    </div>
+  );
+}
+
+function SidebarBody({
+  workspaces,
+  meId,
+  onCollapse,
+  onClose,
+}: {
+  workspaces: WorkspaceWithBoards[];
+  meId: string;
+  onCollapse?: () => void;
+  onClose?: () => void;
+}) {
+  const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [addingWorkspace, setAddingWorkspace] = useState(false);
   const [, startTransition] = useTransition();
   const router = useRouter();
   const toast = useToast();
-
-  if (collapsed) {
-    return (
-      <aside className="hidden w-12 shrink-0 flex-col items-center gap-2 border-r border-line bg-paper py-3 md:flex">
-        <button
-          type="button"
-          onClick={() => setCollapsed(false)}
-          aria-label="Expand sidebar"
-          className="rounded-md p-1.5 hover:bg-wash"
-        >
-          <PanelLeftOpen size={18} />
-        </button>
-      </aside>
-    );
-  }
-
   const q = query.trim().toLowerCase();
 
   return (
-    <aside className="scroll-quiet hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-paper md:flex">
+    <>
       <div className="flex items-center justify-between px-3 pb-1 pt-3">
         <Link
           href="/home"
@@ -64,14 +117,31 @@ export function Sidebar({ workspaces, meId }: { workspaces: WorkspaceWithBoards[
         >
           <Home size={16} className="opacity-70" /> Home
         </Link>
-        <button
-          type="button"
-          onClick={() => setCollapsed(true)}
-          aria-label="Collapse sidebar"
-          className="ml-1 rounded-md p-1.5 text-grey hover:bg-wash"
+        {onCollapse && (
+          <button
+            type="button"
+            onClick={onCollapse}
+            aria-label="Collapse sidebar"
+            className="ml-1 rounded-md p-1.5 text-grey hover:bg-wash"
+          >
+            <PanelLeftClose size={17} />
+          </button>
+        )}
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Close navigation" className="ml-1 rounded-md p-1.5 text-grey hover:bg-wash">
+            <X size={18} />
+          </button>
+        )}
+      </div>
+      <div className="px-3">
+        <Link
+          href="/my-work"
+          className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-wash ${
+            pathname === "/my-work" ? "bg-wash font-medium" : ""
+          }`}
         >
-          <PanelLeftClose size={17} />
-        </button>
+          <ListChecks size={16} className="opacity-70" /> My work
+        </Link>
       </div>
 
       <div className="px-3 py-2">
@@ -81,12 +151,13 @@ export function Sidebar({ workspaces, meId }: { workspaces: WorkspaceWithBoards[
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Find a board"
+            aria-label="Find a board"
             className="w-full bg-transparent outline-none placeholder:text-soft"
           />
         </label>
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 pb-3">
+      <nav className="flex-1 space-y-1 px-3 pb-3" aria-label="Workspaces">
         {workspaces.map((ws) => (
           <WorkspaceSection
             key={ws.id}
@@ -127,7 +198,7 @@ export function Sidebar({ workspaces, meId }: { workspaces: WorkspaceWithBoards[
           </button>
         )}
       </nav>
-    </aside>
+    </>
   );
 }
 
@@ -144,6 +215,7 @@ function WorkspaceSection({
   canDelete: boolean;
   meId: string;
 }) {
+  const ask = useConfirm();
   const [open, setOpen] = useState(true);
   const [members, setMembers] = useState(false);
   const canManage = workspace.role !== "member";
@@ -207,7 +279,7 @@ function WorkspaceSection({
           type="button"
           onClick={() => setMenuOpen((o) => !o)}
           aria-label={`${workspace.name} options`}
-          className="rounded-md p-1 text-grey opacity-0 hover:bg-wash group-hover:opacity-100 focus:opacity-100"
+          className="rounded-md p-1 text-grey opacity-0 hover:bg-wash group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
         >
           <MoreHorizontal size={16} />
         </button>
@@ -218,7 +290,7 @@ function WorkspaceSection({
             setAdding(true);
           }}
           aria-label={`New board in ${workspace.name}`}
-          className="rounded-md p-1 text-grey opacity-0 hover:bg-wash group-hover:opacity-100 focus:opacity-100"
+          className="rounded-md p-1 text-grey opacity-0 hover:bg-wash group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
         >
           <Plus size={16} />
         </button>
@@ -261,9 +333,9 @@ function WorkspaceSection({
             <MenuItem
               danger
               icon={<Trash2 size={14} />}
-              onClick={() => {
+              onClick={async () => {
                 setMenuOpen(false);
-                if (!confirm(`Delete "${workspace.name}" and all of its boards? This can't be undone.`)) return;
+                if (!(await ask({ title: `Delete "${workspace.name}"?`, message: "All of its boards and dashboards will be deleted. This can't be undone.", confirmLabel: "Delete workspace" }))) return;
                 startTransition(async () => {
                   const res = await deleteWorkspace(workspace.id);
                   if (res?.error) toast(res.error);

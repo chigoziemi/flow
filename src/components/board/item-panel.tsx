@@ -17,6 +17,7 @@ import { FileList } from "./cells";
 import type { BoardApi } from "./use-board";
 import { asFiles } from "@/lib/values";
 import { fileUrls, isImage } from "@/lib/files";
+import { useConfirm } from "../ui/confirm";
 
 const SELECT = "*, author:profiles(id, full_name, email, avatar_color)";
 
@@ -38,6 +39,7 @@ export function ItemPanel({
   myRole: Role;
   onClose: () => void;
 }) {
+  const ask = useConfirm();
   const [updates, setUpdates] = useState<ItemUpdate[] | null>(null);
   const [posting, setPosting] = useState(false);
   const composer = useRef<MentionInputHandle>(null);
@@ -142,7 +144,7 @@ export function ItemPanel({
   }
 
   async function remove(u: ItemUpdate) {
-    if (!confirm("Delete this update?")) return;
+    if (!(await ask({ title: "Delete this update?" }))) return;
     setUpdates((list) => list?.filter((x) => x.id !== u.id) ?? list);
     trackUpdate(u.id, null);
     const { error } = await createClient().from("item_updates").delete().eq("id", u.id);

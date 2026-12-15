@@ -54,6 +54,7 @@ import { AutomationsDialog } from "./automations-dialog";
 import { ItemPanel } from "./item-panel";
 import { useBoard } from "./use-board";
 import { asPeople } from "@/lib/values";
+import { useConfirm } from "../ui/confirm";
 
 const VIEWS: { id: ViewKind; label: string; icon: typeof Table2 }[] = [
   { id: "table", label: "Main table", icon: Table2 },
@@ -437,6 +438,7 @@ function BoardHeader({
   viewers: Member[];
   onAutomate: () => void;
 }) {
+  const ask = useConfirm();
   const [menu, setMenu] = useState(false);
   const [members, setMembers] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -495,9 +497,9 @@ function BoardHeader({
           <MenuItem
             danger
             icon={<Trash2 size={14} />}
-            onClick={() => {
+            onClick={async () => {
               setMenu(false);
-              if (!confirm(`Delete "${name}"? Everything on it will be removed.`)) return;
+              if (!(await ask({ title: `Delete "${name}"?`, message: "Everything on the board will be removed, including its files. This can't be undone.", confirmLabel: "Delete board" }))) return;
               startTransition(async () => {
                 const res = await deleteBoard(boardId);
                 if (res?.error) toast(res.error);

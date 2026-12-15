@@ -27,6 +27,7 @@ import { MenuDivider, MenuItem, Popover } from "../ui/popover";
 import { asTimeline, Cell, formatDate, formatNumber } from "./cells";
 import type { BoardApi } from "./use-board";
 import { asFiles, asPeople } from "@/lib/values";
+import { useConfirm } from "../ui/confirm";
 
 export const LEAD_WIDTH = 380;
 export const ADD_COL_WIDTH = 44;
@@ -101,6 +102,7 @@ function GroupHeader({
   isLast: boolean;
   autoEdit: boolean;
 }) {
+  const ask = useConfirm();
   const [menu, setMenu] = useState(false);
   const [colors, setColors] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -209,13 +211,13 @@ function GroupHeader({
             <MenuItem
               danger
               icon={<Trash2 size={14} />}
-              onClick={() => {
+              onClick={async () => {
                 setMenu(false);
                 if (api.groups.length === 1) {
-                  alert("A board needs at least one group.");
+                  void ask({ title: "A board needs at least one group", message: "Add another group first, then delete this one.", notice: true });
                   return;
                 }
-                if (count === 0 || confirm(`Delete "${group.title}" and its ${count} ${label}s?`)) {
+                if (count === 0 || (await ask({ title: `Delete "${group.title}"?`, message: `Its ${count} ${label.toLowerCase()}${count === 1 ? "" : "s"} will be deleted too.`, confirmLabel: "Delete group" }))) {
                   api.deleteGroup(group.id);
                 }
               }}
@@ -275,6 +277,7 @@ function HeaderRow({
 }
 
 function ColumnHeader({ api, column, isFirst, isLast }: { api: BoardApi; column: Column; isFirst: boolean; isLast: boolean }) {
+  const ask = useConfirm();
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -366,9 +369,9 @@ function ColumnHeader({ api, column, isFirst, isLast }: { api: BoardApi; column:
         <MenuItem
           danger
           icon={<Trash2 size={14} />}
-          onClick={() => {
+          onClick={async () => {
             setMenu(false);
-            if (confirm(`Delete the "${column.title}" column and all of its values?`)) api.deleteColumn(column.id);
+            if (await ask({ title: `Delete the "${column.title}" column?`, message: "All of its values will be removed.", confirmLabel: "Delete column" })) api.deleteColumn(column.id);
           }}
         >
           Delete column

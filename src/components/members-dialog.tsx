@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Member, Role } from "@/lib/types";
 import { Avatar } from "./ui/avatar";
 import { useToast } from "./ui/toast";
+import { useConfirm } from "./ui/confirm";
 
 type Row = Member & { role: Role };
 
@@ -42,6 +43,7 @@ export function MembersDialog({
   meId: string;
   onClose: () => void;
 }) {
+  const ask = useConfirm();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [emails, setEmails] = useState("");
   const [role, setRole] = useState<"member" | "admin">("member");
@@ -84,12 +86,14 @@ export function MembersDialog({
     });
   }
 
-  function remove(row: Row) {
+  async function remove(row: Row) {
     const self = row.id === meId;
-    const question = self
-      ? `Leave "${workspace.name}"? You'll lose access to its boards.`
-      : `Remove ${row.full_name || row.email} from "${workspace.name}"?`;
-    if (!confirm(question)) return;
+    const ok = await ask(
+      self
+        ? { title: `Leave "${workspace.name}"?`, message: "You'll lose access to its boards.", confirmLabel: "Leave" }
+        : { title: `Remove ${row.full_name || row.email}?`, message: `They'll lose access to "${workspace.name}" and its boards.`, confirmLabel: "Remove" },
+    );
+    if (!ok) return;
     startTransition(async () => {
       const res = await removeMember(workspace.id, row.id);
       if (res.error) {
