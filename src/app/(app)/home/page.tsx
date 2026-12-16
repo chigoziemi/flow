@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { Gauge, LayoutGrid } from "lucide-react";
 import { colorVar } from "@/lib/colors";
 import { getShell } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
+import { GettingStarted, type OnboardingStatus } from "./getting-started";
 import { NewBoardCard } from "./new-board-card";
 
 export const metadata: Metadata = { title: "Home" };
@@ -22,11 +24,19 @@ async function HomeContent() {
   const shell = await getShell();
   if (!shell) return null;
   const firstName = shell.profile.full_name?.split(" ")[0];
+  let onboarding: OnboardingStatus | null = null;
+  if (!shell.profile.onboarding_dismissed_at) {
+    const { data } = await (await createClient()).rpc("onboarding_status");
+    if (data && typeof data === "object" && !Array.isArray(data)) onboarding = data as OnboardingStatus;
+  }
+  const firstBoardId = shell.workspaces.find((w) => w.boards.length > 0)?.boards[0]?.id ?? shell.sharedBoards[0]?.id ?? null;
 
   return (
     <div className="mx-auto max-w-5xl px-4 md:px-8 py-10">
       <h1 className="font-serif text-4xl">Welcome back{firstName ? `, ${firstName}` : ""}.</h1>
       <p className="mt-1 text-grey">Pick up a board, or start a new one.</p>
+
+      {onboarding && <GettingStarted status={onboarding} boardId={firstBoardId} />}
 
       {shell.workspaces.map((ws) => (
         <section key={ws.id} className="mt-10">

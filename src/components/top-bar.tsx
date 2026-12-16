@@ -1,6 +1,6 @@
 "use client";
 
-import { ListChecks, LogOut, Menu, Search, Settings } from "lucide-react";
+import { Download, Keyboard, ListChecks, LogOut, Menu, Search, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { SharedBoard, WorkspaceWithBoards } from "@/lib/data";
@@ -8,6 +8,8 @@ import type { Profile } from "@/lib/types";
 import { Logo } from "./logo";
 import { useMobileNav } from "./mobile-nav";
 import { NotificationBell } from "./notifications";
+import { useInstall } from "./pwa";
+import { useShortcutsHelp } from "./shortcuts";
 import { SearchDialog } from "./search-dialog";
 import { Avatar } from "./ui/avatar";
 import { Popover } from "./ui/popover";
@@ -25,6 +27,8 @@ export function TopBar({
   const [searching, setSearching] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const nav = useMobileNav();
+  const showShortcuts = useShortcutsHelp();
+  const install = useInstall();
 
   // Ctrl/⌘ K opens search from anywhere.
   useEffect(() => {
@@ -90,6 +94,29 @@ export function TopBar({
           <MenuLink href="/settings" onClick={() => setOpen(false)}>
             <Settings size={15} className="opacity-70" /> Account settings
           </MenuLink>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              showShortcuts();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-wash"
+          >
+            <Keyboard size={15} className="opacity-70" /> Keyboard shortcuts
+            <kbd className="ml-auto font-mono text-[11px] text-grey">?</kbd>
+          </button>
+          {install && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                void install();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-wash"
+            >
+              <Download size={15} className="opacity-70" /> Install Flow app
+            </button>
+          )}
         </div>
         <form action="/auth/signout" method="post" className="pt-1.5">
           <button

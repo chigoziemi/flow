@@ -591,6 +591,7 @@ export type Database = {
           email_digest: boolean
           full_name: string | null
           id: string
+          onboarding_dismissed_at: string | null
         }
         Insert: {
           avatar_color?: string
@@ -607,6 +608,7 @@ export type Database = {
           email_digest?: boolean
           full_name?: string | null
           id?: string
+          onboarding_dismissed_at?: string | null
         }
         Relationships: []
       }
@@ -769,6 +771,7 @@ export type Database = {
         Args: { p_group?: string; p_item: string; p_name?: string; p_token: string; p_values?: Json }
         Returns: Json
       }
+      onboarding_status: { Args: Record<PropertyKey, never>; Returns: Json }
       create_api_token: { Args: { p_name: string }; Returns: string }
       redeliver_webhook: { Args: { p_delivery: string }; Returns: string }
       test_webhook: { Args: { p_id: string }; Returns: string }

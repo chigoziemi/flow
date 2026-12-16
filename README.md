@@ -127,6 +127,9 @@ npm run dev
    guests, private boards.
 9. **Integrations** (done): personal API tokens and a REST API, signed outgoing webhooks with
    retries and a delivery log, Slack channel posts.
+10. **Polish** (done): installable app (manifest, icons, service worker with an offline page and
+    banner), keyboard shortcuts (`?` for help, `G` then a letter to jump, `N` and `/` on boards),
+    and a Getting started checklist on Home.
 
 ## Supabase settings to check before going live
 

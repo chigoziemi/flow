@@ -47,6 +47,7 @@ import type { BoardData } from "@/lib/data";
 import { positionBetween } from "@/lib/position";
 import type { Item, Member, Role, ViewKind } from "@/lib/types";
 import { MembersDialog } from "../members-dialog";
+import { ignoreShortcut } from "../shortcuts";
 import { Avatar } from "../ui/avatar";
 import { EditableText } from "../ui/editable-text";
 import { MenuDivider, MenuItem, Popover } from "../ui/popover";
@@ -249,6 +250,24 @@ export function BoardView({ initial }: { initial: BoardData }) {
     api.addItem(first.id, `New ${board.item_label.toLowerCase()}`, "top");
   }
 
+  // Board shortcuts: N adds an item, / searches the board.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const canAdd = !api.readOnly && view !== "form";
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (ignoreShortcut(e) || e.shiftKey) return;
+      if (e.key === "/" && view !== "form") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key.toLowerCase() === "n" && canAdd) {
+        e.preventDefault();
+        newItem();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
   function newGroup(atTop: boolean) {
     setNewGroupId(api.addGroup(atTop));
   }
@@ -306,9 +325,12 @@ export function BoardView({ initial }: { initial: BoardData }) {
         <label className="ml-2 flex items-center gap-2 rounded-md border border-transparent px-2 py-1 text-sm hover:border-line focus-within:border-ink">
           <Search size={15} className="text-grey" />
           <input
+            ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search"
+            aria-label="Search this board"
+            aria-keyshortcuts="/"
             className="w-48 bg-transparent outline-none placeholder:text-grey"
           />
           {query && (

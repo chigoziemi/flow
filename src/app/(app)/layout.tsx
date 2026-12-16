@@ -4,6 +4,8 @@ import { Logo } from "@/components/logo";
 import { Sidebar } from "@/components/sidebar";
 import { TopBar } from "@/components/top-bar";
 import { MobileNavProvider } from "@/components/mobile-nav";
+import { OfflineBanner } from "@/components/pwa";
+import { ShortcutsProvider } from "@/components/shortcuts";
 import { ConfirmProvider } from "@/components/ui/confirm";
 import { ToastProvider } from "@/components/ui/toast";
 import { getShell } from "@/lib/data";
@@ -13,10 +15,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <ToastProvider>
       <ConfirmProvider>
       <MobileNavProvider>
+      <ShortcutsProvider>
       <div className="flex h-screen flex-col">
         <Suspense fallback={<TopBarFrame />}>
           <TopBarLoader />
         </Suspense>
+        <OfflineBanner />
         <div className="flex min-h-0 flex-1">
           <Suspense fallback={<div className="hidden w-64 shrink-0 border-r border-line bg-paper md:block" />}>
             <SidebarLoader />
@@ -24,6 +28,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <main className="min-w-0 flex-1 overflow-hidden">{children}</main>
         </div>
       </div>
+      </ShortcutsProvider>
       </MobileNavProvider>
       </ConfirmProvider>
     </ToastProvider>

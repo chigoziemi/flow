@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
+import { PwaProvider } from "@/components/pwa";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -24,12 +25,18 @@ const plexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: { default: "Flow", template: "%s · Flow" },
   description: "Regwell Flow: plan, track and run your team's work.",
+  applicationName: "Flow",
+  appleWebApp: { capable: true, title: "Flow", statusBarStyle: "black" },
 };
+
+export const viewport: Viewport = { themeColor: "#000000" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${plexSans.variable} ${newsreader.variable} ${plexMono.variable}`}>
-      <body>{children}</body>
+      <body>
+        <PwaProvider>{children}</PwaProvider>
+      </body>
     </html>
   );
 }
