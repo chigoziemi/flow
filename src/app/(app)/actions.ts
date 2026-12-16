@@ -7,23 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { TEMPLATES } from "@/lib/templates";
 import { planMessage } from "@/lib/plans";
-
-type Supabase = Awaited<ReturnType<typeof createClient>>;
-
-/**
- * Deletes a board's uploaded files (<board>/<item>/<file>). Rows cascade in the
- * database, but storage objects have to be removed through the Storage API.
- */
-async function removeBoardFiles(supabase: Supabase, boardId: string) {
-  const bucket = supabase.storage.from("board-files");
-  const { data: folders } = await bucket.list(boardId, { limit: 1000 });
-  for (const folder of folders ?? []) {
-    const prefix = `${boardId}/${folder.name}`;
-    const { data: files } = await bucket.list(prefix, { limit: 1000 });
-    const paths = (files ?? []).filter((f) => f.id).map((f) => `${prefix}/${f.name}`);
-    if (paths.length) await bucket.remove(paths);
-  }
-}
+import { removeBoardFiles } from "@/lib/board-files";
 
 export async function createBoard(workspaceId: string, name: string) {
   const supabase = await createClient();
@@ -69,7 +53,7 @@ export async function deleteWorkspace(id: string) {
   // Trashed boards are hidden from the owner's own session, so list files with the service key when there is one.
   const admin = createAdminClient();
   const { data: boards } = await (admin ?? supabase).from("boards").select("id").eq("workspace_id", id);
-  for (const b of boards ?? []) await removeBoardFiles((admin ?? supabase) as Supabase, b.id);
+  for (const b of boards ?? []) await removeBoardFiles(admin ?? supabase, b.id);
   const { error } = await supabase.from("workspaces").delete().eq("id", id);
   if (error) return { error: planMessage(error.message) };
   revalidatePath("/", "layout");

@@ -562,7 +562,7 @@ export type Database = {
       }
       item_updates: {
         Row: {
-          author_id: string
+          author_id: string | null
           board_id: string
           body: string
           created_at: string
@@ -571,7 +571,7 @@ export type Database = {
           item_id: string
         }
         Insert: {
-          author_id?: string
+          author_id?: string | null
           board_id: string
           body: string
           created_at?: string
@@ -580,7 +580,7 @@ export type Database = {
           item_id: string
         }
         Update: {
-          author_id?: string
+          author_id?: string | null
           board_id?: string
           body?: string
           created_at?: string
@@ -833,25 +833,31 @@ export type Database = {
           },
         ]
       }
+      push_tokens: {
+        Row: { created_at: string; last_seen_at: string; platform: string; token: string; user_id: string }
+        Insert: { platform: string; token: string; user_id?: string }
+        Update: Record<string, never>
+        Relationships: []
+      }
       workspaces: {
         Row: {
           color: string
           created_at: string
-          created_by: string
+          created_by: string | null
           id: string
           name: string
         }
         Insert: {
           color?: string
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           id?: string
           name: string
         }
         Update: {
           color?: string
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           id?: string
           name?: string
         }
@@ -862,6 +868,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_deletion_check: { Args: Record<PropertyKey, never>; Returns: Json }
+      delete_my_account: { Args: Record<PropertyKey, never>; Returns: string[] }
+      register_push_token: { Args: { p_platform: string; p_token: string }; Returns: undefined }
+      transfer_workspace_ownership: { Args: { p_user: string; p_workspace: string }; Returns: undefined }
       api_board: { Args: { p_board: string; p_token: string }; Returns: Json }
       api_boards: { Args: { p_token: string }; Returns: Json }
       api_create_item: {

@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { deleteAccount } from "@/lib/account";
 import { LABEL_COLORS } from "@/lib/colors";
 import { createClient } from "@/lib/supabase/server";
 
@@ -74,4 +76,20 @@ export async function revokeApiToken(id: string) {
   if (error) return { error: "Couldn't revoke the token. Please try again." };
   revalidatePath("/settings");
   return { ok: true };
+}
+
+/** Deletes the signed-in person's account after checking their password, then signs them out. */
+export async function deleteMyAccount(password: string) {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  const email = claims?.claims?.email as string | undefined;
+  if (!userId || !email) return { error: "Please sign in again." };
+
+  const result = await deleteAccount(userId, email, password);
+  if ("error" in result) return { error: result.error };
+
+  // The account is gone; clear this browser's session cookies.
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/login?deleted=1");
 }

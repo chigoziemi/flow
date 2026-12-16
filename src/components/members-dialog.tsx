@@ -10,6 +10,7 @@ import {
   removeMember,
   setBoardAccess,
   setMemberRole,
+  transferOwnership,
   type InviteResult,
 } from "@/app/(app)/members/actions";
 import { createClient } from "@/lib/supabase/client";
@@ -158,6 +159,17 @@ export function MembersDialog({
     });
   }
 
+  async function makeOwner(row: Row) {
+    if (!workspace) return;
+    const ok = await ask({
+      title: `Make ${row.full_name || row.email} the owner?`,
+      message: `You'll become an admin of "${workspace.name}". Only the owner can delete the workspace or hand it on.`,
+      confirmLabel: "Make owner",
+      danger: false,
+    });
+    if (ok) change(() => transferOwnership(workspace.id, row.id));
+  }
+
   function change(run: () => Promise<{ error?: string }>) {
     startTransition(async () => {
       const res = await run();
@@ -297,13 +309,16 @@ export function MembersDialog({
                       disabled={pending}
                       aria-label={`Workspace role of ${r.full_name || r.email}`}
                       onChange={(e) =>
-                        change(() => setMemberRole(workspace.id, r.id, e.target.value as "admin" | "member" | "viewer"))
+                        e.target.value === "owner"
+                          ? void makeOwner(r)
+                          : change(() => setMemberRole(workspace.id, r.id, e.target.value as "admin" | "member" | "viewer"))
                       }
                       className="rounded-md border border-transparent bg-transparent px-1 py-0.5 text-xs text-grey hover:border-line focus:border-ink"
                     >
                       <option value="admin">Admin</option>
                       <option value="member">Member</option>
                       <option value="viewer">Viewer</option>
+                      {myRole === "owner" && r.role !== "viewer" && <option value="owner">Make owner…</option>}
                     </select>
                   ) : (
                     <span className="text-xs text-grey">{ROLE_LABEL[r.role]}</span>

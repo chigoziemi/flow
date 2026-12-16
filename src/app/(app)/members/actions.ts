@@ -226,6 +226,19 @@ export async function setMemberRole(workspaceId: string, userId: string, role: "
   return {};
 }
 
+/** Hands the workspace to an admin or member; the current owner becomes an admin. */
+export async function transferOwnership(workspaceId: string, userId: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("transfer_workspace_ownership", { p_workspace: workspaceId, p_user: userId });
+  if (error) {
+    if (error.message === "not_allowed") return { error: "Only the owner can hand over the workspace." };
+    if (error.message === "not_eligible") return { error: "Make them an admin or member first: viewers and guests can't own a workspace." };
+    return { error: error.message };
+  }
+  revalidatePath("/", "layout");
+  return {};
+}
+
 /** Lets someone added to a board edit it, or only view it. */
 export async function setBoardAccess(boardId: string, userId: string, canEdit: boolean) {
   const supabase = await createClient();

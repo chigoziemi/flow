@@ -85,6 +85,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </p>
       </div>
 
+      {mode === "login" && params.get("deleted") === "1" && (
+        <p role="status" className="rounded-md bg-paper px-3 py-2 text-sm text-grey">
+          Your account has been deleted. Thanks for using Flow.
+        </p>
+      )}
+
       {mode === "signup" && (
         <Field label="Full name" name="full_name" autoComplete="name" required />
       )}
