@@ -28,6 +28,7 @@ import {
   Lock,
   LockOpen,
   MoreHorizontal,
+  Plug,
   Plus,
   Search,
   SquareKanban,
@@ -58,6 +59,7 @@ import { KanbanView } from "./kanban-view";
 import { TimelineView } from "./timeline-view";
 import { FormView } from "./form-view";
 import { AutomationsDialog } from "./automations-dialog";
+import { IntegrationsDialog } from "./integrations-dialog";
 import { ItemPanel } from "./item-panel";
 import { exportCsv } from "./export-csv";
 import { ImportDialog } from "./import-dialog";
@@ -525,6 +527,7 @@ function BoardHeader({
 }) {
   const ask = useConfirm();
   const [duplicating, setDuplicating] = useState(false);
+  const [integrations, setIntegrations] = useState(false);
   const [menu, setMenu] = useState(false);
   const [members, setMembers] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -589,6 +592,7 @@ function BoardHeader({
           onClose={() => setMembers(false)}
         />
       )}
+      {integrations && <IntegrationsDialog boardId={boardId} boardName={name} onClose={() => setIntegrations(false)} />}
       {duplicating && <DuplicateBoardDialog boardId={boardId} name={name} onClose={() => setDuplicating(false)} />}
       <p className="text-sm text-grey">{workspaceName}</p>
       <div className="-ml-1.5 mt-0.5 flex items-center gap-2">
@@ -645,6 +649,17 @@ function BoardHeader({
           >
             Export to CSV
           </MenuItem>
+          {canManage && (
+            <MenuItem
+              icon={<Plug size={14} />}
+              onClick={() => {
+                setMenu(false);
+                setIntegrations(true);
+              }}
+            >
+              Integrations
+            </MenuItem>
+          )}
           {canManage && <MenuDivider />}
           {canManage && (
             <MenuItem

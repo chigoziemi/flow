@@ -45,6 +45,18 @@ npm run dev
   `purge_trash` and the daily `/api/cron/trash` job (03:30 UTC, entries older than 30 days) delete
   for good and remove the files. Archived boards (`archived_at`) leave the sidebar and turn
   read-only; `/trash` and `/archive` list both.
+- **API** (`/api/v1`, guide at `/developers`): personal tokens from Account settings
+  (`api_tokens` stores a SHA-256 hash and the last four characters; 120 requests a minute each).
+  Each route passes the token to a `public.api_*` function, which checks it, sets `auth.uid()` to
+  its owner for the transaction and applies their own board access, so no session or service key
+  is involved and the activity log, mentions and triggers see the right person.
+- **Webhooks and Slack** (`webhooks`, `webhook_deliveries`): board managers add them from the
+  board menu → Integrations. Triggers on `items` and `item_updates` queue a delivery per change and
+  send it with pg_net, so changes made anywhere (app, API, forms, automations) are covered.
+  Webhooks are signed (`X-Flow-Signature`: HMAC-SHA256 of `<timestamp>.<body>`); Slack gets a
+  readable message. `private.process_webhooks()` runs every minute (pg_cron): it records
+  responses, retries failures after 1, 5, 30, 120 and 360 minutes, switches a webhook off after 15
+  failed deliveries in a row, and keeps 14 days of history. URLs must be public HTTPS host names.
 - **Subitems and dependencies**: a subitem is an item with `parent_id` (one level, same group as
   its parent, enforced by triggers). Kanban, Calendar, Timeline and dashboards show top-level
   items only. `item_dependencies` records "item waits on item" (same board, loops refused); the
@@ -113,6 +125,8 @@ npm run dev
 7. **Data** (done): CSV/Excel import, Formula, Connect boards, Mirror and Time tracking columns.
 8. **Safety and control** (done): trash with 30-day restore, archived boards, view-only members and
    guests, private boards.
+9. **Integrations** (done): personal API tokens and a REST API, signed outgoing webhooks with
+   retries and a delivery log, Slack channel posts.
 
 ## Supabase settings to check before going live
 

@@ -51,3 +51,27 @@ export async function changePassword(current: string, next: string) {
   if (error) return { error: error.message };
   return { ok: true };
 }
+
+/** Makes a personal API token. The token is returned once and never stored. */
+export async function createApiToken(name: string) {
+  const label = name.trim();
+  if (!label) return { error: "Give the token a name, such as the tool that will use it." };
+  if (label.length > 80) return { error: "Names can be up to 80 characters." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_api_token", { p_name: label });
+  if (error) {
+    if (error.message === "too_many_tokens") return { error: "You can have up to 20 tokens. Revoke one you no longer use." };
+    return { error: "Couldn't make the token. Please try again." };
+  }
+  revalidatePath("/settings");
+  return { token: data };
+}
+
+/** Revokes one of your API tokens; anything using it stops working straight away. */
+export async function revokeApiToken(id: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("api_tokens").delete().eq("id", id);
+  if (error) return { error: "Couldn't revoke the token. Please try again." };
+  revalidatePath("/settings");
+  return { ok: true };
+}

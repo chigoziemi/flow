@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      api_tokens: {
+        Row: { created_at: string; hint: string; id: string; last_used_at: string | null; name: string; user_id: string }
+        Insert: { name: string; token_hash: string; hint: string; user_id?: string }
+        Update: Record<string, never>
+        Relationships: []
+      }
       automations: {
         Row: {
           action: NonNullable<Json>
@@ -644,6 +650,48 @@ export type Database = {
           { foreignKeyName: "trash_workspace_id_fkey"; columns: ["workspace_id"]; isOneToOne: false; referencedRelation: "workspaces"; referencedColumns: ["id"] },
         ]
       }
+      webhooks: {
+        Row: {
+          active: boolean
+          board_id: string
+          created_at: string
+          created_by: string | null
+          events: string[]
+          failures: number
+          id: string
+          kind: string
+          secret: string
+          url: string
+        }
+        Insert: { board_id: string; events?: string[]; kind?: string; url: string }
+        Update: { active?: boolean; events?: string[]; url?: string }
+        Relationships: [
+          { foreignKeyName: "webhooks_board_id_fkey"; columns: ["board_id"]; isOneToOne: false; referencedRelation: "boards"; referencedColumns: ["id"] },
+        ]
+      }
+      webhook_deliveries: {
+        Row: {
+          attempts: number
+          board_id: string
+          created_at: string
+          delivered_at: string | null
+          event: string
+          id: string
+          next_attempt_at: string
+          payload: Json
+          request_id: number | null
+          response_body: string | null
+          response_status: number | null
+          sent_at: string | null
+          status: string
+          webhook_id: string
+        }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: [
+          { foreignKeyName: "webhook_deliveries_webhook_id_fkey"; columns: ["webhook_id"]; isOneToOne: false; referencedRelation: "webhooks"; referencedColumns: ["id"] },
+        ]
+      }
       workspace_members: {
         Row: {
           created_at: string
@@ -702,6 +750,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      api_board: { Args: { p_board: string; p_token: string }; Returns: Json }
+      api_boards: { Args: { p_token: string }; Returns: Json }
+      api_create_item: {
+        Args: { p_board: string; p_group?: string; p_name: string; p_parent?: string; p_token: string; p_values?: Json }
+        Returns: Json
+      }
+      api_item: { Args: { p_item: string; p_token: string }; Returns: Json }
+      api_item_updates: { Args: { p_item: string; p_token: string }; Returns: Json }
+      api_items: {
+        Args: { p_board: string; p_group?: string; p_limit?: number; p_offset?: number; p_token: string; p_updated_since?: string }
+        Returns: Json
+      }
+      api_me: { Args: { p_token: string }; Returns: Json }
+      api_post_update: { Args: { p_body: string; p_item: string; p_token: string }; Returns: Json }
+      api_trash_item: { Args: { p_item: string; p_token: string }; Returns: Json }
+      api_update_item: {
+        Args: { p_group?: string; p_item: string; p_name?: string; p_token: string; p_values?: Json }
+        Returns: Json
+      }
+      create_api_token: { Args: { p_name: string }; Returns: string }
+      redeliver_webhook: { Args: { p_delivery: string }; Returns: string }
+      test_webhook: { Args: { p_id: string }; Returns: string }
       board_people: {
         Args: { p_board_id: string }
         Returns: { access: string; added: boolean; avatar_color: string; email: string; full_name: string; id: string; role: string }[]

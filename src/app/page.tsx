@@ -232,6 +232,9 @@ export default function Landing() {
           <Link href="/signup" className="hover:text-ink">
             Create an account
           </Link>
+          <Link href="/developers" className="hover:text-ink">
+            API
+          </Link>
         </nav>
       </footer>
     </div>
