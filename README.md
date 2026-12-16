@@ -130,6 +130,10 @@ npm run dev
 10. **Polish** (done): installable app (manifest, icons, service worker with an offline page and
     banner), keyboard shortcuts (`?` for help, `G` then a letter to jump, `N` and `/` on boards),
     and a Getting started checklist on Home.
+11. **Time and planning** (done): personal reminders on items (sent to the bell by the
+    `flow-reminders` cron job every minute), repeating items (copied by `flow-recurrences` each
+    hour), a Workload view of each person's load per week against a capacity, and Timeline
+    baselines that show how far each item has slipped.
 
 ## Supabase settings to check before going live
 

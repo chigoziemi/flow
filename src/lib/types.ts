@@ -46,10 +46,22 @@ export type ColumnSettings = {
   column?: string;
 };
 
-export type ViewKind = "table" | "kanban" | "calendar" | "timeline" | "form";
+export type ViewKind = "table" | "kanban" | "calendar" | "timeline" | "workload" | "form";
+
+/** Workload view settings: whose work (a People column), how much each item weighs, and a weekly limit. */
+export type WorkloadSettings = {
+  column?: string;
+  person?: string;
+  /** A Numbers column to add up (hours, points); absent = count items. */
+  effort?: string;
+  /** Per person per week. */
+  capacity?: number;
+};
 
 /** Which column each view is built from, shared by everyone on the board. */
-export type ViewSettings = Partial<Record<Exclude<ViewKind, "table" | "form">, { column?: string }>>;
+export type ViewSettings = Partial<Record<Exclude<ViewKind, "table" | "form" | "workload">, { column?: string }>> & {
+  workload?: WorkloadSettings;
+};
 
 export type Board = Omit<Row<"boards">, "view_settings"> & { view_settings: ViewSettings };
 /** Trashed groups and items never reach the client (row-level security hides them). */
@@ -84,7 +96,17 @@ export type Dependency = Row<"item_dependencies">;
 
 export type ItemUpdate = Row<"item_updates"> & { author: Member | null };
 
-export type NotificationKind = "mention" | "assigned" | "invited" | "automation";
+export type NotificationKind = "mention" | "assigned" | "invited" | "automation" | "reminder";
+
+// ---------------- Time and planning ----------------
+
+export type Reminder = Row<"item_reminders">;
+
+export type RepeatFreq = "daily" | "weekdays" | "weekly" | "monthly";
+export type Recurrence = Omit<Row<"item_recurrences">, "freq"> & { freq: RepeatFreq };
+
+/** A saved copy of the board's dates: item id to range. */
+export type Baseline = Omit<Row<"board_baselines">, "ranges"> & { ranges: Record<string, TimelineValue> };
 
 export const COLUMN_TYPES: { type: ColumnType; label: string; hint: string }[] = [
   { type: "status", label: "Status", hint: "Track progress with coloured labels" },

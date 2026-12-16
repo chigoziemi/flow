@@ -20,6 +20,52 @@ export type Database = {
         Update: Record<string, never>
         Relationships: []
       }
+      board_baselines: {
+        Row: {
+          board_id: string
+          column_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          ranges: NonNullable<Json>
+        }
+        Insert: { board_id: string; column_id: string; name: string; ranges: NonNullable<Json> }
+        Update: Record<string, never>
+        Relationships: []
+      }
+      item_recurrences: {
+        Row: {
+          board_id: string
+          created_at: string
+          created_by: string | null
+          date_column: string | null
+          every: number
+          freq: string
+          item_id: string
+          last_error: string | null
+          last_run_on: string | null
+          next_on: string
+          updated_at: string
+        }
+        Insert: { item_id: string; freq: string; every?: number; date_column?: string | null; next_on: string }
+        Update: { freq?: string; every?: number; date_column?: string | null; next_on?: string }
+        Relationships: []
+      }
+      item_reminders: {
+        Row: {
+          created_at: string
+          id: string
+          item_id: string
+          note: string
+          remind_at: string
+          sent_at: string | null
+          user_id: string
+        }
+        Insert: { item_id: string; remind_at: string; note?: string }
+        Update: Record<string, never>
+        Relationships: []
+      }
       automations: {
         Row: {
           action: NonNullable<Json>

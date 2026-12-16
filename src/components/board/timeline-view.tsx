@@ -1,10 +1,14 @@
 "use client";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Flag, Trash2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { colorVar, onColor } from "@/lib/colors";
-import { addDays, daysBetween, formatRange, fromIso, isIsoDate, startOfWeek, todayIso } from "@/lib/dates";
-import type { Column, Group, Item, Member } from "@/lib/types";
+import { addDays, daysBetween, formatDate, formatRange, fromIso, isIsoDate, startOfWeek, todayIso } from "@/lib/dates";
+import { createClient } from "@/lib/supabase/client";
+import type { Baseline, Column, Group, Item, Member } from "@/lib/types";
+import { useConfirm } from "../ui/confirm";
+import { Popover } from "../ui/popover";
+import { useToast } from "../ui/toast";
 import { asTimeline } from "./cells";
 import type { BoardApi } from "./use-board";
 import { assignees, AvatarStack, ColumnPicker, NeedsColumn, viewColumn, type ViewProps } from "./view-common";
@@ -37,6 +41,9 @@ export function TimelineView({ api, items, members, onOpenItem }: ViewProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const dayWidth = ZOOMS.find((z) => z.id === zoom)!.width;
   const today = todayIso();
+  const baselines = useBaselines(api.board.id);
+  const [baselineId, setBaselineId] = useState<string | null>(null);
+  const baseline = baselines.list.find((b) => b.id === baselineId) ?? null;
 
   // Visible span: everything with dates, plus room around today.
   const span = useMemo(() => {
@@ -115,6 +122,14 @@ export function TimelineView({ api, items, members, onOpenItem }: ViewProps) {
         >
           Today
         </button>
+        <BaselineControls
+          api={api}
+          column={column}
+          baselines={baselines}
+          selected={baseline}
+          onSelect={setBaselineId}
+          items={items}
+        />
         <div className="ml-auto">
           <ColumnPicker label="Dates from" value={column.id} columns={candidates} onChange={choose} />
         </div>
@@ -152,6 +167,7 @@ export function TimelineView({ api, items, members, onOpenItem }: ViewProps) {
               dayWidth={dayWidth}
               width={width}
               onOpenItem={onOpenItem}
+              baseline={baseline}
             />
           ))}
           {groups.length === 0 && <p className="sticky left-0 px-8 py-12 text-grey">No items to show.</p>}
@@ -305,6 +321,7 @@ function GroupRows({
   dayWidth,
   width,
   onOpenItem,
+  baseline,
 }: {
   api: BoardApi;
   group: Group;
@@ -317,6 +334,7 @@ function GroupRows({
   dayWidth: number;
   width: number;
   onOpenItem: (id: string) => void;
+  baseline: Baseline | null;
 }) {
   const color = colorVar(group.color);
   return (
@@ -348,6 +366,7 @@ function GroupRows({
             dayWidth={dayWidth}
             width={width}
             onOpen={() => onOpenItem(item.id)}
+            planned={baseline ? (baseline.ranges[item.id] ?? null) : undefined}
           />
         ))}
     </div>
@@ -366,6 +385,7 @@ function Row({
   dayWidth,
   width,
   onOpen,
+  planned,
 }: {
   api: BoardApi;
   item: Item;
@@ -376,6 +396,8 @@ function Row({
   dayWidth: number;
   width: number;
   onOpen: () => void;
+  /** The baseline's dates: undefined with no baseline shown, null if the item wasn't in it. */
+  planned?: Range | null;
 }) {
   const saved = rangeOf(item, column);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -427,6 +449,8 @@ function Row({
   const left = range ? daysBetween(spanStart, range.from) * dayWidth : 0;
   const barWidth = range ? (daysBetween(range.from, range.to) + 1) * dayWidth : 0;
   const labelInside = barWidth > 120;
+  const slip = planned && saved ? daysBetween(planned.to, saved.to) : 0;
+  const slipText = slip > 0 ? `${slip} ${slip === 1 ? "day" : "days"} later than the baseline` : slip < 0 ? `${-slip} ${slip === -1 ? "day" : "days"} earlier than the baseline` : "";
 
   return (
     <div className="group/tr flex border-b border-line bg-paper hover:bg-wash/60" style={{ height: ROW }}>
@@ -437,6 +461,16 @@ function Row({
         style={{ width: NAME_WIDTH, boxShadow: `inset 4px 0 0 ${colorVar(color)}` }}
       >
         <span className="min-w-0 flex-1 truncate">{item.name}</span>
+        {slip !== 0 && (
+          <span
+            className={`shrink-0 rounded px-1 text-[11px] font-medium tabular-nums ${slip > 0 ? "bg-oxblood/10 text-oxblood" : "bg-wash text-grey"}`}
+            title={slipText}
+          >
+            {slip > 0 ? `+${slip}d` : `${slip}d`}
+            <span className="sr-only">: {slipText}</span>
+          </span>
+        )}
+        {planned === null && saved && <span className="shrink-0 rounded bg-wash px-1 text-[11px] text-grey" title="Not in the baseline">New</span>}
         <AvatarStack people={people} size={22} />
       </button>
       <div
@@ -445,14 +479,26 @@ function Row({
         onClick={place}
         title={saved ? undefined : "Click to set dates"}
       >
+        {planned && (
+          <div
+            className="pointer-events-none absolute h-1.5 rounded-full border border-ink/40 bg-ink/15"
+            style={{
+              top: 31,
+              left: daysBetween(spanStart, planned.from) * dayWidth,
+              width: Math.max((daysBetween(planned.from, planned.to) + 1) * dayWidth, 6),
+            }}
+            title={`Baseline: ${formatRange(planned.from, planned.to)}`}
+            aria-hidden
+          />
+        )}
         {range && (
           <div
             role="button"
             tabIndex={0}
-            aria-label={`${item.name}: ${formatRange(range.from, range.to)}`}
+            aria-label={`${item.name}: ${formatRange(range.from, range.to)}${slipText ? `, ${slipText}` : ""}`}
             onPointerDown={(e) => begin(e, "move")}
             onKeyDown={(e) => e.key === "Enter" && onOpen()}
-            className={`absolute top-1.5 flex h-7 cursor-grab items-center rounded-full text-xs font-medium ${
+            className={`absolute ${planned ? "top-1 h-6" : "top-1.5 h-7"} flex cursor-grab items-center rounded-full text-xs font-medium ${
               drag ? "cursor-grabbing shadow-lg ring-2 ring-ink/30" : ""
             }`}
             style={{ left, width: Math.max(barWidth, 8), background: colorVar(color), color: onColor(color) }}
@@ -488,6 +534,169 @@ function Row({
           </span>
         )}
       </div>
+    </div>
+  );
+}
+
+// ---------------- Baselines ----------------
+
+function useBaselines(boardId: string) {
+  const [list, setList] = useState<Baseline[]>([]);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void createClient()
+      .from("board_baselines")
+      .select("*")
+      .eq("board_id", boardId)
+      .order("created_at", { ascending: false })
+      .then(({ data }) => live && setList((data as Baseline[] | null) ?? []));
+    return () => {
+      live = false;
+    };
+  }, [boardId, version]);
+  return { list, setList, reload: () => setVersion((v) => v + 1) };
+}
+
+/** Save the board's dates as a baseline, and pick one to compare against. */
+function BaselineControls({
+  api,
+  column,
+  baselines,
+  selected,
+  onSelect,
+  items,
+}: {
+  api: BoardApi;
+  column: Column;
+  baselines: ReturnType<typeof useBaselines>;
+  selected: Baseline | null;
+  onSelect: (id: string | null) => void;
+  items: Item[];
+}) {
+  const toast = useToast();
+  const ask = useConfirm();
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  // How many of the shown items now finish later than planned.
+  const late = selected
+    ? items.filter((i) => {
+        const p = selected.ranges[i.id];
+        const r = rangeOf(i, column);
+        return p && r && r.to > p.to;
+      }).length
+    : 0;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const ranges: Record<string, Range> = {};
+    for (const item of api.items) {
+      const r = rangeOf(item, column);
+      if (r) ranges[item.id] = r;
+    }
+    if (Object.keys(ranges).length === 0) {
+      toast(`Give some items dates in ${column.title} first.`);
+      return;
+    }
+    setSaving(true);
+    const { data, error } = await createClient()
+      .from("board_baselines")
+      .insert({ board_id: api.board.id, column_id: column.id, name: name.trim() || `Baseline ${formatDate(todayIso())}`, ranges })
+      .select("*")
+      .single();
+    setSaving(false);
+    if (error) {
+      toast(error.message.includes("row-level security") ? "A board can keep up to 20 baselines. Delete one first." : `Couldn't save: ${error.message}`);
+      return;
+    }
+    baselines.setList((l) => [data as Baseline, ...l]);
+    onSelect(data.id);
+    setOpen(false);
+    setName("");
+  }
+
+  async function remove() {
+    if (!selected) return;
+    if (!(await ask({ title: `Delete “${selected.name}”?`, message: "The board's dates stay as they are." }))) return;
+    const { error } = await createClient().from("board_baselines").delete().eq("id", selected.id);
+    if (error) {
+      toast(`Couldn't delete: ${error.message}`);
+      return;
+    }
+    onSelect(null);
+    baselines.reload();
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      {baselines.list.length > 0 && (
+        <label className="flex items-center gap-2 text-grey">
+          Compare with
+          <select
+            value={selected?.id ?? ""}
+            onChange={(e) => onSelect(e.target.value || null)}
+            className="h-8 rounded-md border border-line bg-paper px-2 text-sm text-ink outline-none focus:border-ink"
+          >
+            <option value="">No baseline</option>
+            {baselines.list.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {selected && (
+        <>
+          <span className={late ? "text-oxblood" : "text-grey"} role="status">
+            {late ? `${late} running late` : "On plan"}
+          </span>
+          {!api.readOnly && (
+            <button type="button" onClick={() => void remove()} aria-label="Delete this baseline" className="rounded p-1 text-grey hover:bg-wash hover:text-ink">
+              <Trash2 size={14} />
+            </button>
+          )}
+        </>
+      )}
+      {!api.readOnly && (
+        <>
+          <button
+            ref={anchor}
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1 hover:bg-wash"
+          >
+            <Flag size={14} /> Save baseline
+          </button>
+          <Popover anchorRef={anchor} open={open} onClose={() => setOpen(false)} className="w-72 p-3">
+            <form onSubmit={(e) => void save(e)}>
+              <p className="text-sm text-grey">Keep today&apos;s dates so you can see later how the plan moved.</p>
+              <label className="mt-2 block text-sm">
+                Name
+                <input
+                  autoFocus
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={80}
+                  placeholder={`Baseline ${formatDate(todayIso())}`}
+                  className="mt-1 h-9 w-full rounded-md border border-line bg-paper px-2 outline-none focus:border-ink"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={saving}
+                className="mt-3 w-full rounded-md bg-black px-3 py-1.5 text-sm font-medium text-cream hover:opacity-90 disabled:opacity-50"
+              >
+                Save baseline
+              </button>
+            </form>
+          </Popover>
+        </>
+      )}
     </div>
   );
 }

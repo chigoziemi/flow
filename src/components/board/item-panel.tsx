@@ -1,6 +1,6 @@
 "use client";
 
-import { History, MessageCircle, MoreHorizontal, Network, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
+import { AlarmClock, History, MessageCircle, MoreHorizontal, Network, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
 import { deserialize, parts } from "@/lib/mentions";
@@ -16,6 +16,7 @@ import { useToast } from "../ui/toast";
 import { FileList } from "./cells";
 import { ItemActivity } from "./item-activity";
 import { ItemRelated } from "./item-related";
+import { ItemSchedule } from "./item-schedule";
 import type { BoardApi } from "./use-board";
 import { asFiles } from "@/lib/values";
 import { fileUrls, isImage } from "@/lib/files";
@@ -49,7 +50,7 @@ export function ItemPanel({
   const composer = useRef<MentionInputHandle>(null);
   const toast = useToast();
   const { trackUpdate } = api;
-  const [tab, setTab] = useState<"updates" | "files" | "related" | "activity">("updates");
+  const [tab, setTab] = useState<"updates" | "files" | "related" | "schedule" | "activity">("updates");
   const parent = item.parent_id ? api.items.find((i) => i.id === item.parent_id) : undefined;
   const relatedCount =
     (api.subitemsByParent.get(item.id)?.length ?? 0) + api.dependencies.filter((d) => d.item_id === item.id).length;
@@ -209,6 +210,9 @@ export function ItemPanel({
               <Network size={15} /> Related
               {relatedCount > 0 && <span className="text-grey">/ {relatedCount}</span>}
             </PanelTab>
+            <PanelTab active={tab === "schedule"} onClick={() => setTab("schedule")}>
+              <AlarmClock size={15} /> Schedule
+            </PanelTab>
             <PanelTab active={tab === "activity"} onClick={() => setTab("activity")}>
               <History size={15} /> Activity
             </PanelTab>
@@ -218,6 +222,8 @@ export function ItemPanel({
         <div className="scroll-quiet flex-1 overflow-y-auto px-6 py-5">
           {tab === "activity" ? (
             <ItemActivity api={api} item={item} members={members} />
+          ) : tab === "schedule" ? (
+            <ItemSchedule api={api} item={item} />
           ) : tab === "related" ? (
             <ItemRelated api={api} item={item} onOpenItem={onOpenItem} />
           ) : tab === "files" ? (

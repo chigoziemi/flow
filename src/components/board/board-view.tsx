@@ -18,6 +18,7 @@ import {
   ArchiveRestore,
   CalendarDays,
   ChartGantt,
+  UsersRound,
   ChevronDown,
   CircleUserRound,
   FileInput,
@@ -58,6 +59,7 @@ import { fieldsFor, isActive, makeComparator, matches, type FilterRule, type Sor
 import { DragPreview, GroupSection } from "./group-section";
 import { KanbanView } from "./kanban-view";
 import { TimelineView } from "./timeline-view";
+import { WorkloadView } from "./workload-view";
 import { FormView } from "./form-view";
 import { AutomationsDialog } from "./automations-dialog";
 import { IntegrationsDialog } from "./integrations-dialog";
@@ -77,6 +79,7 @@ const VIEWS: { id: ViewKind; label: string; icon: typeof Table2 }[] = [
   { id: "kanban", label: "Kanban", icon: SquareKanban },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "timeline", label: "Timeline", icon: ChartGantt },
+  { id: "workload", label: "Workload", icon: UsersRound },
   { id: "form", label: "Form", icon: FileInput },
 ];
 
@@ -381,6 +384,11 @@ export function BoardView({ initial }: { initial: BoardData }) {
       {view === "timeline" && (
         <div className="min-h-0 flex-1">
           <TimelineView api={api} items={visibleItems} members={members} onOpenItem={openItemPanel} />
+        </div>
+      )}
+      {view === "workload" && (
+        <div className="min-h-0 flex-1">
+          <WorkloadView api={api} items={visibleItems} members={members} onOpenItem={openItemPanel} />
         </div>
       )}
       {view === "table" && (

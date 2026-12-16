@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Bell, CheckCheck, UserPlus, UserRoundCheck, Zap } from "lucide-react";
+import { AlarmClock, AtSign, Bell, CheckCheck, UserPlus, UserRoundCheck, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
@@ -137,9 +137,9 @@ export function NotificationBell({ userId }: { userId: string }) {
                 <span className="relative mt-0.5 shrink-0">
                   {n.actor ? (
                     <Avatar member={n.actor} size={34} />
-                  ) : n.kind === "automation" ? (
+                  ) : n.kind === "automation" || n.kind === "reminder" ? (
                     <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-wash text-grey">
-                      <Zap size={16} />
+                      {n.kind === "reminder" ? <AlarmClock size={16} /> : <Zap size={16} />}
                     </span>
                   ) : (
                     <span className="block h-[34px] w-[34px] rounded-full bg-line" />
@@ -150,9 +150,11 @@ export function NotificationBell({ userId }: { userId: string }) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm leading-snug">
-                    {n.kind === "automation" ? (
+                    {n.kind === "automation" || n.kind === "reminder" ? (
                       <>
-                        <span className="font-medium">{n.message || "An automation ran"}</span>
+                        <span className="font-medium">
+                          {n.message || (n.kind === "reminder" ? "Reminder" : "An automation ran")}
+                        </span>
                         {n.item?.name && <> · “{n.item.name}”</>}
                       </>
                     ) : (
@@ -196,7 +198,9 @@ function describe(n: Notification) {
 }
 
 function KindIcon({ kind }: { kind: NotificationKind }) {
-  const Icon = kind === "mention" ? AtSign : kind === "assigned" ? UserRoundCheck : kind === "automation" ? Zap : UserPlus;
-  const color = kind === "mention" ? "oxblood" : kind === "assigned" ? "ochre" : kind === "automation" ? "plum" : "slate";
+  const Icon =
+    kind === "mention" ? AtSign : kind === "assigned" ? UserRoundCheck : kind === "automation" ? Zap : kind === "reminder" ? AlarmClock : UserPlus;
+  const color =
+    kind === "mention" ? "oxblood" : kind === "assigned" ? "ochre" : kind === "automation" ? "plum" : kind === "reminder" ? "sage" : "slate";
   return <Icon size={14} className="rounded-full p-0.5 text-white" style={{ background: colorVar(color) }} />;
 }
