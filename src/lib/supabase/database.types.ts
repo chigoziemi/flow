@@ -20,6 +20,70 @@ export type Database = {
         Update: Record<string, never>
         Relationships: []
       }
+      workspace_billing: {
+        Row: {
+          billing_interval: string | null
+          cancel_at_period_end: boolean
+          current_period_end: string | null
+          plan: string
+          seats: number | null
+          status: string | null
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        Insert: {
+          billing_interval?: string | null
+          cancel_at_period_end?: boolean
+          current_period_end?: string | null
+          plan?: string
+          seats?: number | null
+          status?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          billing_interval?: string | null
+          cancel_at_period_end?: boolean
+          current_period_end?: string | null
+          plan?: string
+          seats?: number | null
+          status?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      workspace_audit: {
+        Row: {
+          action: string
+          actor_id: string | null
+          board_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          subject: string | null
+          workspace_id: string
+        }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: [
+          {
+            foreignKeyName: "workspace_audit_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       board_baselines: {
         Row: {
           board_id: string
@@ -818,6 +882,7 @@ export type Database = {
         Returns: Json
       }
       onboarding_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      workspace_usage: { Args: { p_workspace: string }; Returns: Json }
       create_api_token: { Args: { p_name: string }; Returns: string }
       redeliver_webhook: { Args: { p_delivery: string }; Returns: string }
       test_webhook: { Args: { p_id: string }; Returns: string }

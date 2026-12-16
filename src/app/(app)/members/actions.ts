@@ -3,6 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { FREE_LIMITS, planMessage } from "@/lib/plans";
+import { syncSeats } from "@/lib/stripe";
+
+/** Paid seats follow the member count; a Stripe hiccup never blocks the change itself. */
+async function updateSeats(workspaceId: string) {
+  try {
+    await syncSeats(workspaceId);
+  } catch (e) {
+    console.error("Couldn't update paid seats", e);
+  }
+}
 
 export type InviteResult = { email: string; status: "invited" | "added" | "already" | "error"; message?: string };
 
@@ -69,6 +80,32 @@ export async function inviteMembers(
   const admin = createAdminClient();
   if (!admin) return { error: "Invites aren't set up on this server yet: SUPABASE_SECRET_KEY is missing." };
 
+  // On Free, check there's room before anyone is sent an invite email.
+  const supabase = await createClient();
+  const { data: usage } = await supabase.rpc("workspace_usage", { p_workspace: workspaceId });
+  const u = usage as { members: number; max_members: number | null } | null;
+  if (u?.max_members != null) {
+    const { data: known } = await admin.from("profiles").select("id").in("email", parsed.emails);
+    const ids = (known ?? []).map((k) => k.id);
+    const { count: already } = ids.length
+      ? await admin
+          .from("workspace_members")
+          .select("user_id", { count: "exact", head: true })
+          .eq("workspace_id", workspaceId)
+          .in("user_id", ids)
+      : { count: 0 };
+    const adding = parsed.emails.length - (already ?? 0);
+    const room = Math.max(0, u.max_members - u.members);
+    if (adding > room) {
+      return {
+        error:
+          room === 0
+            ? `Free workspaces can have up to ${FREE_LIMITS.members} members, and this one is full. Upgrade to Pro to invite more people.`
+            : `Free workspaces can have up to ${FREE_LIMITS.members} members, so you can add ${room} more. Upgrade to Pro to invite more people.`,
+      };
+    }
+  }
+
   const results: InviteResult[] = [];
   for (const email of parsed.emails) {
     const who = await findOrInvite(admin, email, { invited_to: workspaceId });
@@ -91,7 +128,7 @@ export async function inviteMembers(
 
     const added = await admin.from("workspace_members").insert({ workspace_id: workspaceId, user_id: userId, role });
     if (added.error) {
-      results.push({ email, status: "error", message: added.error.message });
+      results.push({ email, status: "error", message: planMessage(added.error.message) });
       continue;
     }
     await admin.from("notifications").insert({
@@ -103,6 +140,7 @@ export async function inviteMembers(
     results.push({ email, status });
   }
 
+  if (results.some((r) => r.status === "added" || r.status === "invited")) await updateSeats(workspaceId);
   revalidatePath("/", "layout");
   return { results };
 }
@@ -163,7 +201,7 @@ export async function inviteGuests(
       .from("board_guests")
       .insert({ board_id: boardId, user_id: userId, invited_by: me.userId, can_edit: canEdit });
     if (added.error) {
-      results.push({ email, status: "error", message: added.error.message });
+      results.push({ email, status: "error", message: planMessage(added.error.message) });
       continue;
     }
     await admin.from("notifications").insert({
@@ -222,6 +260,7 @@ export async function removeMember(workspaceId: string, userId: string) {
     .select("user_id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "You can't remove this person." };
+  await updateSeats(workspaceId);
   revalidatePath("/", "layout");
   return {};
 }

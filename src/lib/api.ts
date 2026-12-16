@@ -81,6 +81,9 @@ export async function callApi<F extends ApiFn>(
   if (message === "not_found" || error.code === "22P02") {
     return apiError(404, "not_found", "Not found, or you don't have access to it.");
   }
+  if (message === "plan_required") {
+    return apiError(402, "plan_required", "The API works on boards in workspaces on the Business plan.");
+  }
   if (message === "not_allowed") {
     return apiError(403, "forbidden", "You can view this board but not change it.");
   }

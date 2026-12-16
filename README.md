@@ -106,6 +106,22 @@ npm run dev
 - **Import**: `src/lib/import.ts` parses CSV/TSV (delimiter detected, UK day-first dates) and
   `.xlsx` (via `read-excel-file`, loaded only when needed), guesses a type for each column and
   saves group, columns, then items in batches of 500. Up to 5,000 rows.
+- **Plans and billing**: plans are per workspace (`workspace_billing`, `src/lib/plans.ts`). Free
+  allows 3 members and 5 boards, enforced by triggers that raise `plan_limit_members` /
+  `plan_limit_boards`; Business unlocks the API, webhooks, Slack and the audit log
+  (`private.workspace_plan()`). Payments go through Stripe Checkout and the customer portal
+  (`src/lib/stripe.ts`); products and prices are created on first use (lookup keys
+  `flow_{plan}_{interval}`). Seats follow the member count. Stripe calls
+  `/api/stripe/webhook` and the billing page also re-syncs on return, so either path updates the
+  plan. Nothing works until these are set in Vercel:
+  - `STRIPE_SECRET_KEY` (test key first)
+  - `STRIPE_WEBHOOK_SECRET`, from a webhook endpoint at
+    `https://flow.regwell.co.uk/api/stripe/webhook` sending `checkout.session.completed` and
+    `customer.subscription.created`, `.updated`, `.deleted`
+  - `SUPABASE_SECRET_KEY` (already needed for invites)
+- **Audit log**: triggers write member, guest, board, integration and billing changes to
+  `workspace_audit`; owners and admins on Business read it at `/workspaces/{id}/audit`. Kept for a
+  year (`flow-audit-retention`).
 - **Dialogs**: never `window.confirm`/`alert`; use `useConfirm()` from `src/components/ui/confirm.tsx`.
 - **Styling**: Regwell palette and fonts in `src/app/globals.css`; label colours are stored as keys
   (`sage`, `ochre`, …) and resolved to CSS variables, so dark mode can adjust them.
@@ -134,6 +150,9 @@ npm run dev
     `flow-reminders` cron job every minute), repeating items (copied by `flow-recurrences` each
     hour), a Workload view of each person's load per week against a capacity, and Timeline
     baselines that show how far each item has slipped.
+12. **Billing and plans** (done): Free, Pro and Business plans per workspace with Stripe Checkout,
+    the customer portal and per-member seats; Free limits; Business-only API, webhooks and Slack;
+    a workspace audit log; pricing on the landing page.
 
 ## Supabase settings to check before going live
 

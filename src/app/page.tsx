@@ -13,6 +13,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { formatPrice, PLAN_ORDER, PLANS } from "@/lib/plans";
 import { TEMPLATES } from "@/lib/templates";
 
 export const metadata: Metadata = {
@@ -67,6 +68,9 @@ export default function Landing() {
           </a>
           <a href="#templates" className="hidden rounded-md px-3 py-1.5 hover:bg-wash sm:block">
             Templates
+          </a>
+          <a href="#pricing" className="hidden rounded-md px-3 py-1.5 hover:bg-wash sm:block">
+            Pricing
           </a>
           <Link href="/login" className="rounded-md px-3 py-1.5 hover:bg-wash">
             Sign in
@@ -201,6 +205,43 @@ export default function Landing() {
               <p className="font-medium">Or a blank board</p>
               <p className="mt-1 text-sm text-grey">Owner, status, due date and priority, ready for anything.</p>
             </div>
+          </div>
+        </section>
+
+        {/* Pricing */}
+        <section id="pricing" className="scroll-mt-6 border-t border-line bg-paper">
+          <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+            <h2 className="font-serif text-4xl leading-tight">Simple pricing, per member.</h2>
+            <p className="mt-3 max-w-2xl text-grey">
+              Start free with every feature. Pay when your team grows. Prices in pounds, billed monthly; pay yearly and get
+              two months free.
+            </p>
+            <div className="mt-10 grid gap-4 md:grid-cols-3">
+              {PLAN_ORDER.map((id) => (
+                <div key={id} className={`flex flex-col rounded-lg border bg-cream p-6 ${id === "pro" ? "border-ink" : "border-line"}`}>
+                  <p className="font-serif text-2xl">{PLANS[id].name}</p>
+                  <p className="text-sm text-grey">{PLANS[id].blurb}</p>
+                  <p className="mt-4">
+                    <span className="font-serif text-4xl">{formatPrice(id, "month")}</span>
+                    <span className="text-sm text-grey">{id === "free" ? " forever" : " per member / month"}</span>
+                  </p>
+                  <ul className="mt-4 flex-1 space-y-1.5 text-sm">
+                    {PLANS[id].features.map((f) => (
+                      <li key={f}>· {f}</li>
+                    ))}
+                  </ul>
+                  <Link
+                    href="/signup"
+                    className={`mt-6 rounded-md px-4 py-2 text-center text-sm font-medium ${
+                      id === "pro" ? "bg-black text-cream hover:opacity-90" : "border border-line hover:border-ink"
+                    }`}
+                  >
+                    {id === "free" ? "Start free" : `Start with ${PLANS[id].name}`}
+                  </Link>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-sm text-grey">Guests invited to a single board are always free.</p>
           </div>
         </section>
 

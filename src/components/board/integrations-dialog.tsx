@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
 import { timeAgo } from "@/lib/time";
+import { planMessage } from "@/lib/plans";
 import { useConfirm } from "../ui/confirm";
 import { useToast } from "../ui/toast";
 
@@ -53,8 +54,20 @@ function shownUrl(h: Pick<Hook, "kind" | "url">) {
   return h.url.replace(/^https:\/\//, "");
 }
 
-export function IntegrationsDialog({ boardId, boardName, onClose }: { boardId: string; boardName: string; onClose: () => void }) {
+export function IntegrationsDialog({
+  boardId,
+  boardName,
+  workspaceId,
+  onClose,
+}: {
+  boardId: string;
+  boardName: string;
+  workspaceId: string | null;
+  onClose: () => void;
+}) {
   const [hooks, setHooks] = useState<Hook[] | null>(null);
+  // Integrations are a Business feature; null while loading.
+  const [business, setBusiness] = useState<boolean | null>(null);
   const [adding, setAdding] = useState(false);
   const toast = useToast();
   const ask = useConfirm();
@@ -68,6 +81,17 @@ export function IntegrationsDialog({ boardId, boardName, onClose }: { boardId: s
     if (error) toast(`Couldn't load integrations: ${error.message}`);
     setHooks(data ?? []);
   }, [boardId, toast]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    let cancelled = false;
+    void createClient()
+      .rpc("workspace_usage", { p_workspace: workspaceId })
+      .then(({ data }) => !cancelled && setBusiness((data as { plan?: string } | null)?.plan === "business"));
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,7 +143,7 @@ export function IntegrationsDialog({ boardId, boardName, onClose }: { boardId: s
 
   async function test(h: Hook) {
     const { error } = await createClient().rpc("test_webhook", { p_id: h.id });
-    toast(error ? `Couldn't send: ${error.message === "inactive" ? "turn it on first" : error.message}` : "Test sent. Check Recent deliveries in a few seconds.");
+    toast(error ? `Couldn't send: ${error.message === "inactive" ? "turn it on first" : planMessage(error.message)}` : "Test sent. Check Recent deliveries in a few seconds.");
   }
 
   return (
@@ -149,8 +173,22 @@ export function IntegrationsDialog({ boardId, boardName, onClose }: { boardId: s
         </header>
 
         <div className="px-6 py-5">
+          {business === false && (
+            <div className="mb-4 rounded-lg bg-ochre-tint px-4 py-3 text-sm">
+              <p className="font-medium">Integrations are part of the Business plan</p>
+              <p className="mt-0.5 text-grey">
+                Slack, webhooks and the API work on boards in Business workspaces.
+                {hooks && hooks.length > 0 && " The integrations below are paused until this workspace upgrades."}
+              </p>
+              {workspaceId && (
+                <Link href={`/workspaces/${workspaceId}/billing`} className="mt-2 inline-block font-medium underline underline-offset-2">
+                  See plans
+                </Link>
+              )}
+            </div>
+          )}
           {hooks === null && <p className="text-sm text-grey">Loading…</p>}
-          {hooks?.length === 0 && !adding && (
+          {hooks?.length === 0 && !adding && business !== false && (
             <div className="rounded-lg border border-dashed border-line px-6 py-8 text-center">
               <Plug size={22} className="mx-auto text-ochre" />
               <p className="mt-2 font-serif text-lg">Nothing connected yet</p>
@@ -177,6 +215,7 @@ export function IntegrationsDialog({ boardId, boardName, onClose }: { boardId: s
             />
           ) : (
             hooks !== null &&
+            business !== false &&
             (hooks.length < MAX_HOOKS ? (
               <button
                 type="button"
@@ -298,7 +337,7 @@ function Deliveries({ hookId }: { hookId: string }) {
 
   async function resend(d: Delivery) {
     const { error } = await createClient().rpc("redeliver_webhook", { p_delivery: d.id });
-    if (error) toast(`Couldn't resend: ${error.message === "inactive" ? "turn it on first" : error.message}`);
+    if (error) toast(`Couldn't resend: ${error.message === "inactive" ? "turn it on first" : planMessage(error.message)}`);
     else {
       toast("Sent again");
       setTick((t) => t + 1);

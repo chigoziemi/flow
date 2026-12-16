@@ -26,7 +26,7 @@ export function ApiTokens({ tokens }: { tokens: ApiToken[] }) {
       </h2>
       <p className="mt-0.5 text-sm text-grey">
         Let your own scripts and tools read and change your boards. A token can do anything you can, on every board you
-        can open. <Link href="/developers" className="text-ink underline underline-offset-2">Read the API guide</Link>.
+        can open in workspaces on the Business plan. <Link href="/developers" className="text-ink underline underline-offset-2">Read the API guide</Link>.
       </p>
 
       {fresh && (

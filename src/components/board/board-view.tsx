@@ -622,7 +622,7 @@ function BoardHeader({
           onClose={() => setMembers(false)}
         />
       )}
-      {integrations && <IntegrationsDialog boardId={boardId} boardName={name} onClose={() => setIntegrations(false)} />}
+      {integrations && <IntegrationsDialog boardId={boardId} boardName={name} workspaceId={workspace?.id ?? null} onClose={() => setIntegrations(false)} />}
       {duplicating && <DuplicateBoardDialog boardId={boardId} name={name} onClose={() => setDuplicating(false)} />}
       <p className="text-sm text-grey">{workspaceName}</p>
       <div className="-ml-1.5 mt-0.5 flex items-center gap-2">

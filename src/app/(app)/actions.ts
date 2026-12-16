@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { TEMPLATES } from "@/lib/templates";
+import { planMessage } from "@/lib/plans";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -30,7 +31,7 @@ export async function createBoard(workspaceId: string, name: string) {
     p_workspace_id: workspaceId,
     p_name: name.trim() || "New board",
   });
-  if (error) return { error: error.message };
+  if (error) return { error: planMessage(error.message) };
   revalidatePath("/", "layout");
   redirect(`/boards/${data}`);
 }
@@ -42,7 +43,7 @@ export async function createWorkspace(name: string) {
     .insert({ name: name.trim() || "New workspace" })
     .select("id")
     .single();
-  if (error) return { error: error.message };
+  if (error) return { error: planMessage(error.message) };
   revalidatePath("/", "layout");
   return { id: data.id };
 }
@@ -50,7 +51,7 @@ export async function createWorkspace(name: string) {
 export async function renameWorkspace(id: string, name: string) {
   const supabase = await createClient();
   const { error } = await supabase.from("workspaces").update({ name: name.trim() }).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: planMessage(error.message) };
   revalidatePath("/", "layout");
 }
 
@@ -70,7 +71,7 @@ export async function deleteWorkspace(id: string) {
   const { data: boards } = await (admin ?? supabase).from("boards").select("id").eq("workspace_id", id);
   for (const b of boards ?? []) await removeBoardFiles((admin ?? supabase) as Supabase, b.id);
   const { error } = await supabase.from("workspaces").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: planMessage(error.message) };
   revalidatePath("/", "layout");
   redirect("/home");
 }
@@ -134,7 +135,7 @@ export async function purgeTrash(id: string) {
 export async function duplicateBoard(id: string, withItems: boolean) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("duplicate_board", { p_board_id: id, p_with_items: withItems });
-  if (error) return { error: error.message };
+  if (error) return { error: planMessage(error.message) };
   revalidatePath("/", "layout");
   redirect(`/boards/${data}`);
 }
@@ -176,7 +177,7 @@ export async function createDashboard(workspaceId: string, name: string) {
     .insert({ workspace_id: workspaceId, name: name.trim().slice(0, 120) || "Dashboard", widgets, position: (last?.position ?? 0) + 1 })
     .select("id")
     .single();
-  if (error) return { error: error.message };
+  if (error) return { error: planMessage(error.message) };
   revalidatePath("/", "layout");
   redirect(`/dashboards/${data.id}`);
 }
@@ -184,14 +185,14 @@ export async function createDashboard(workspaceId: string, name: string) {
 export async function renameDashboard(id: string, name: string) {
   const supabase = await createClient();
   const { error } = await supabase.from("dashboards").update({ name: name.trim().slice(0, 120) }).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: planMessage(error.message) };
   revalidatePath("/", "layout");
 }
 
 export async function deleteDashboard(id: string) {
   const supabase = await createClient();
   const { error } = await supabase.from("dashboards").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: planMessage(error.message) };
   revalidatePath("/", "layout");
   redirect("/home");
 }
@@ -237,7 +238,7 @@ export async function createBoardFromTemplate(workspaceId: string, name: string,
     p_name: name.trim() || template.name,
     p_spec: spec as unknown as Json,
   });
-  if (error) return { error: error.message };
+  if (error) return { error: planMessage(error.message) };
 
   if (template.automations?.length) {
     const [{ data: cols }, { data: groups }] = await Promise.all([

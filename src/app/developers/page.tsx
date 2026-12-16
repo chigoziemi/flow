@@ -93,12 +93,17 @@ export default function Developers() {
           with every request. A token acts as you: it can open the boards you can open and change the ones you can edit.
           Keep it secret, and revoke it from the same page if it leaks.
         </p>
+        <p>
+          The API, webhooks and Slack work on boards in workspaces on the{" "}
+          <strong>Business plan</strong>. Boards elsewhere are left out of lists, and asking for one directly answers
+          402 (plan required).
+        </p>
         <Code>{`curl ${BASE}/boards \\
   -H "Authorization: Bearer flow_…"`}</Code>
         <p>
           Responses are JSON. Successful ones look like <code className="font-mono text-sm">{`{"data": …}`}</code>; errors
           look like <code className="font-mono text-sm">{`{"error": {"code": "…", "message": "…"}}`}</code> with status
-          400 (invalid input), 401 (missing or revoked token), 403 (view-only access), 404 (not found or no access) or 429
+          400 (invalid input), 401 (missing or revoked token), 402 (the workspace isn&apos;t on Business), 403 (view-only access), 404 (not found or no access) or 429
           (more than 120 requests a minute for one token).
         </p>
 

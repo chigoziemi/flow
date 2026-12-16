@@ -3,6 +3,8 @@
 import {
   Archive,
   ChevronDown,
+  CreditCard,
+  ScrollText,
   ChevronRight,
   Gauge,
   Home,
@@ -264,6 +266,7 @@ function WorkspaceSection({
   const [open, setOpen] = useState(true);
   const [members, setMembers] = useState(false);
   const canManage = workspace.role === "owner" || workspace.role === "admin";
+  const router = useRouter();
   // Viewers can open everything but create nothing.
   const canCreate = workspace.role !== "viewer";
   const [menuOpen, setMenuOpen] = useState(false);
@@ -366,6 +369,26 @@ function WorkspaceSection({
           >
             New dashboard
           </MenuItem>}
+          <MenuItem
+            icon={<CreditCard size={14} />}
+            onClick={() => {
+              setMenuOpen(false);
+              router.push(`/workspaces/${workspace.id}/billing`);
+            }}
+          >
+            Plan and billing
+          </MenuItem>
+          {canManage && (
+            <MenuItem
+              icon={<ScrollText size={14} />}
+              onClick={() => {
+                setMenuOpen(false);
+                router.push(`/workspaces/${workspace.id}/audit`);
+              }}
+            >
+              Audit log
+            </MenuItem>
+          )}
           {canManage && (
             <MenuItem
               icon={<Pencil size={14} />}
