@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase Android config: kept out of git, given to EAS builds as the GOOGLE_SERVICES_JSON file secret
+google-services.json
