@@ -16,6 +16,7 @@ import { useMemo, useRef, useState } from "react";
 import { colorVar, onColor } from "@/lib/colors";
 import { addDays, daysBetween, fromIso, isIsoDate, startOfWeek, todayIso, toIso } from "@/lib/dates";
 import type { Column, Item } from "@/lib/types";
+import { useNarrow } from "@/lib/use-media";
 import { Popover } from "../ui/popover";
 import { asTimeline } from "./cells";
 import type { BoardApi } from "./use-board";
@@ -39,6 +40,8 @@ export function CalendarView({ api, items, onOpenItem }: ViewProps) {
   const [dragging, setDragging] = useState<{ item: Item; day: string } | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const today = todayIso();
+  const narrow = useNarrow();
+  const [picked, setPicked] = useState<string | null>(null);
 
   const days = useMemo(() => {
     const first = startOfWeek(month);
@@ -78,6 +81,7 @@ export function CalendarView({ api, items, onOpenItem }: ViewProps) {
   const shiftMonth = (n: number) => {
     const m = fromIso(month);
     setMonth(toIso(new Date(m.getFullYear(), m.getMonth() + n, 1)));
+    setPicked(null);
   };
 
   function onDragEnd(e: DragEndEvent) {
@@ -111,15 +115,18 @@ export function CalendarView({ api, items, onOpenItem }: ViewProps) {
             <ChevronRight size={18} />
           </button>
         </div>
-        <h2 className="min-w-44 font-serif text-2xl">{MONTH.format(fromIso(month))}</h2>
+        <h2 className="font-serif text-xl md:min-w-44 md:text-2xl">{MONTH.format(fromIso(month))}</h2>
         <button
           type="button"
-          onClick={() => setMonth(today.slice(0, 7) + "-01")}
+          onClick={() => {
+            setMonth(today.slice(0, 7) + "-01");
+            setPicked(null);
+          }}
           className="rounded-md border border-line px-3 py-1 text-sm hover:bg-wash"
         >
           Today
         </button>
-        <div className="ml-auto flex items-center gap-4">
+        <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 md:ml-auto md:w-auto">
           {undated > 0 && (
             <span className="text-sm text-grey">
               {undated} {undated === 1 ? "item has" : "items have"} no date
@@ -129,6 +136,19 @@ export function CalendarView({ api, items, onOpenItem }: ViewProps) {
         </div>
       </div>
 
+      {narrow ? (
+        <PhoneMonth
+          api={api}
+          days={days}
+          month={month}
+          today={today}
+          byDay={byDay}
+          selected={picked ?? (today.slice(0, 7) === month.slice(0, 7) ? today : month)}
+          onSelect={setPicked}
+          onOpenItem={onOpenItem}
+          onAdd={addOn}
+        />
+      ) : (
       <DndContext
         id={`calendar-${api.board.id}`}
         sensors={sensors}
@@ -169,6 +189,117 @@ export function CalendarView({ api, items, onOpenItem }: ViewProps) {
           {dragging ? <Chip api={api} item={dragging.item} overlay /> : null}
         </DragOverlay>
       </DndContext>
+      )}
+    </div>
+  );
+}
+
+const DAY_HEADING = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
+
+/** Phones: a compact month with a dot per item, and the chosen day's items listed underneath. */
+function PhoneMonth({
+  api,
+  days,
+  month,
+  today,
+  byDay,
+  selected,
+  onSelect,
+  onOpenItem,
+  onAdd,
+}: {
+  api: BoardApi;
+  days: string[];
+  month: string;
+  today: string;
+  byDay: Map<string, Item[]>;
+  selected: string;
+  onSelect: (day: string) => void;
+  onOpenItem: (id: string) => void;
+  onAdd: (day: string) => void;
+}) {
+  const items = byDay.get(selected) ?? [];
+  return (
+    <div>
+      <div className="grid grid-cols-7 text-center text-[11px] font-medium text-grey">
+        {WEEKDAYS.map((d) => (
+          <div key={d} className="py-1">
+            {d.slice(0, 1)}
+            <span className="sr-only">{d.slice(1)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-y-1" role="grid" aria-label={MONTH.format(fromIso(month))}>
+        {days.map((day) => {
+          const list = byDay.get(day) ?? [];
+          const inMonth = day.slice(0, 7) === month.slice(0, 7);
+          const isSelected = day === selected;
+          return (
+            <button
+              key={day}
+              type="button"
+              onClick={() => onSelect(day)}
+              aria-pressed={isSelected}
+              aria-label={`${DAY_HEADING.format(fromIso(day))}: ${list.length} ${list.length === 1 ? "item" : "items"}`}
+              className={`flex h-12 flex-col items-center justify-start gap-1 rounded-md pt-1 ${isSelected ? "bg-wash" : ""}`}
+            >
+              <span
+                className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm ${
+                  day === today ? "bg-oxblood font-semibold text-white" : isSelected ? "font-semibold" : inMonth ? "" : "text-soft"
+                }`}
+              >
+                {fromIso(day).getDate()}
+              </span>
+              <span className="flex gap-0.5" aria-hidden>
+                {list.slice(0, 3).map((item) => (
+                  <span
+                    key={item.id}
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ background: colorVar(api.groups.find((g) => g.id === item.group_id)?.color) }}
+                  />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="mt-4 border-t border-line pt-3" aria-live="polite">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-medium">{DAY_HEADING.format(fromIso(selected))}</h3>
+          {!api.readOnly && (
+            <button
+              type="button"
+              onClick={() => onAdd(selected)}
+              className="flex items-center gap-1 rounded-md border border-line px-2.5 py-1.5 text-sm hover:bg-wash"
+            >
+              <Plus size={14} /> Add {api.board.item_label.toLowerCase()}
+            </button>
+          )}
+        </div>
+        {items.length === 0 ? (
+          <p className="py-4 text-sm text-grey">Nothing on this day.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {items.map((item) => {
+              const group = api.groups.find((g) => g.id === item.group_id);
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenItem(item.id)}
+                    className="flex w-full items-center gap-2.5 rounded-md border border-line bg-paper px-3 py-2.5 text-left text-sm hover:bg-wash"
+                    style={{ boxShadow: `inset 4px 0 0 ${colorVar(group?.color)}` }}
+                  >
+                    <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
+                    {group && <span className="shrink-0 text-xs text-grey">{group.title}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
@@ -214,7 +345,7 @@ function Day({
           type="button"
           onClick={onAdd}
           aria-label={`Add item on ${day}`}
-          className="rounded p-0.5 text-grey opacity-0 hover:bg-wash group-hover/day:opacity-100 focus:opacity-100"
+          className="rounded p-0.5 text-grey opacity-0 hover:bg-wash group-hover/day:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
         >
           <Plus size={14} />
         </button>

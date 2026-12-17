@@ -20,7 +20,8 @@ const ZOOMS = [
 ] as const;
 type Zoom = (typeof ZOOMS)[number]["id"];
 
-const NAME_WIDTH = 280;
+// Width of the name column, set as --tl-name on the scroller: narrower on phones.
+const NAME_WIDTH = "var(--tl-name, 280px)";
 const ROW = 40;
 const MONTH = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" });
 const DOW = new Intl.DateTimeFormat("en-GB", { weekday: "narrow" });
@@ -135,14 +136,14 @@ export function TimelineView({ api, items, members, onOpenItem }: ViewProps) {
         </div>
       </div>
 
-      <div ref={scroller} className="scroll-quiet relative min-h-0 flex-1 overflow-auto border-t border-line">
-        <div className="relative" style={{ width: NAME_WIDTH + width }}>
+      <div ref={scroller} className="scroll-quiet relative min-h-0 flex-1 overflow-auto border-t border-line [--tl-name:150px] md:[--tl-name:220px] xl:[--tl-name:280px]">
+        <div className="relative" style={{ width: `calc(${NAME_WIDTH} + ${width}px)` }}>
           <Scale start={span.start} days={span.days} dayWidth={dayWidth} zoom={zoom} today={today} />
 
           {/* today line */}
           <div
             className="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-oxblood"
-            style={{ left: NAME_WIDTH + x(today) + dayWidth / 2 }}
+            style={{ left: `calc(${NAME_WIDTH} + ${x(today) + dayWidth / 2}px)` }}
             aria-hidden
           />
 
@@ -457,7 +458,7 @@ function Row({
       <button
         type="button"
         onClick={onOpen}
-        className="sticky left-0 z-10 flex shrink-0 items-center gap-2 border-r border-line bg-paper pl-8 pr-3 text-left text-sm group-hover/tr:bg-wash"
+        className="sticky left-0 z-10 flex shrink-0 items-center gap-2 border-r border-line bg-paper pl-4 pr-2 text-left text-sm group-hover/tr:bg-wash md:pl-8 md:pr-3"
         style={{ width: NAME_WIDTH, boxShadow: `inset 4px 0 0 ${colorVar(color)}` }}
       >
         <span className="min-w-0 flex-1 truncate">{item.name}</span>
@@ -471,7 +472,9 @@ function Row({
           </span>
         )}
         {planned === null && saved && <span className="shrink-0 rounded bg-wash px-1 text-[11px] text-grey" title="Not in the baseline">New</span>}
-        <AvatarStack people={people} size={22} />
+        <span className="hidden md:contents">
+          <AvatarStack people={people} size={22} />
+        </span>
       </button>
       <div
         className={`relative ${saved ? "" : "cursor-copy"}`}

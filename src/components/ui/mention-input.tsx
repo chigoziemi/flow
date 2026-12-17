@@ -160,7 +160,7 @@ export function MentionInput({
       )}
 
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-xs text-grey">Type @ to mention someone · Ctrl+Enter to post</span>
+        <span className="text-xs text-grey">Type @ to mention someone<span className="[@media(hover:none)]:hidden"> · Ctrl+Enter to post</span></span>
         <div className="flex gap-2">
           {onCancel && (
             <button type="button" onClick={onCancel} className="rounded-md px-3 py-1.5 text-sm hover:bg-wash">

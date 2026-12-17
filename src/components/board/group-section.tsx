@@ -38,7 +38,8 @@ export const LEAD_WIDTH = 380;
 export const ADD_COL_WIDTH = 44;
 
 export function gridTemplate(columns: Column[]) {
-  return `${LEAD_WIDTH}px ${columns.map((c) => `${c.width}px`).join(" ")} ${ADD_COL_WIDTH}px`;
+  // --lead is set on the table's scroller: narrower on phones so other columns show
+  return `var(--lead, ${LEAD_WIDTH}px) ${columns.map((c) => `${c.width}px`).join(" ")} ${ADD_COL_WIDTH}px`;
 }
 
 type Props = {
@@ -152,7 +153,7 @@ function GroupHeader({
         onClick={() => setMenu((m) => !m)}
         aria-label={`${group.title} options`}
         hidden={api.readOnly}
-        className="-ml-8 rounded p-1 text-grey opacity-0 hover:bg-wash group-hover/gh:opacity-100 focus:opacity-100"
+        className="-ml-8 rounded p-1 text-grey opacity-0 hover:bg-wash group-hover/gh:opacity-100 focus:opacity-100 [@media(hover:none)]:order-last [@media(hover:none)]:ml-0 [@media(hover:none)]:opacity-100"
       >
         <MoreHorizontal size={16} />
       </button>
@@ -364,7 +365,7 @@ function ColumnHeader({ api, column, isFirst, isLast }: { api: BoardApi; column:
         onClick={() => setMenu((m) => !m)}
         aria-label={`${column.title} column options`}
         hidden={api.readOnly}
-        className="absolute right-1 rounded p-0.5 opacity-0 hover:bg-wash group-hover/ch:opacity-100 focus:opacity-100"
+        className="absolute right-1 rounded p-0.5 opacity-0 hover:bg-wash group-hover/ch:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
       >
         <MoreHorizontal size={15} />
       </button>
@@ -604,7 +605,7 @@ function ItemRow({
           aria-label={updates ? `Open ${item.name}: ${updates} updates` : `Open ${item.name} and add an update`}
           title={updates ? `${updates} ${updates === 1 ? "update" : "updates"}` : "Add an update"}
           className={`relative mr-2 flex h-7 w-8 shrink-0 items-center justify-center rounded-md hover:bg-wash ${
-            updates ? "text-link" : "text-soft opacity-0 group-hover/row:opacity-100 focus:opacity-100"
+            updates ? "text-link" : "text-soft opacity-0 group-hover/row:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
           }`}
         >
           <MessageCircle size={18} strokeWidth={1.75} />
@@ -637,7 +638,7 @@ function ItemRow({
 export function DragPreview({ item, color }: { item: Item; color: string }) {
   return (
     <div
-      className="flex h-9 w-[380px] cursor-grabbing items-center rounded-sm bg-paper pl-12 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
+      className="flex h-9 w-[var(--lead,380px)] cursor-grabbing items-center rounded-sm bg-paper pl-12 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
       style={{ boxShadow: `inset 6px 0 0 ${color}, 0 8px 24px rgba(0,0,0,0.18)` }}
     >
       <span className="truncate">{item.name}</span>

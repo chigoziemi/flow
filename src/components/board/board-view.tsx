@@ -323,9 +323,9 @@ export function BoardView({ initial }: { initial: BoardData }) {
 
       {/* Toolbar */}
       {view !== "form" && (
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper px-4 md:px-8 py-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-paper px-4 py-2 sm:gap-2 md:px-8 md:py-2.5">
         {!api.readOnly && <NewItemButton label={board.item_label} onNewItem={newItem} onNewGroup={() => newGroup(true)} />}
-        <label className="ml-2 flex items-center gap-2 rounded-md border border-transparent px-2 py-1 text-sm hover:border-line focus-within:border-ink">
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-line px-2 py-1.5 text-sm focus-within:border-ink max-[359px]:order-last max-[359px]:basis-full sm:ml-2 sm:flex-none sm:border-transparent sm:py-1 sm:hover:border-line">
           <Search size={15} className="text-grey" />
           <input
             ref={searchRef}
@@ -334,7 +334,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
             placeholder="Search"
             aria-label="Search this board"
             aria-keyshortcuts="/"
-            className="w-48 bg-transparent outline-none placeholder:text-grey"
+            className="w-full min-w-0 bg-transparent outline-none placeholder:text-grey sm:w-48"
           />
           {query && (
             <button type="button" aria-label="Clear search" onClick={() => setQuery("")}>
@@ -346,7 +346,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
         <FilterButton fields={fields} rules={rules} onChange={setRules} members={members} groups={groups} />
         <SortButton fields={fields} sorts={sorts} onChange={setSorts} />
         {filtering && (
-          <span className="text-sm text-grey">
+          <span className="basis-full text-sm text-grey sm:basis-auto">
             {matchCount} {matchCount === 1 ? "result" : "results"}
             {" · "}
             <button
@@ -392,7 +392,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
         </div>
       )}
       {view === "table" && (
-        <div className="scroll-quiet min-h-0 flex-1 overflow-auto px-4 md:px-8 pb-28 pt-6">
+        <div className="scroll-quiet min-h-0 flex-1 overflow-auto px-4 pb-28 pt-4 [--lead:240px] md:px-8 md:pt-6 md:[--lead:280px] xl:[--lead:380px]">
           <DndContext
             id={`board-${board.id}`} // fixed id: the generated one differs between server and client
             sensors={sensors}
@@ -581,8 +581,8 @@ function BoardHeader({
   }
 
   return (
-    <header className="relative bg-paper px-4 pt-5 md:px-8">
-      <div className="mb-2 flex flex-wrap items-center justify-end gap-2 sm:gap-3 md:absolute md:right-8 md:top-5 md:mb-0">
+    <header className="relative bg-paper px-4 pt-3 md:px-8 md:pt-5">
+      <div className="absolute right-4 top-2.5 flex items-center justify-end gap-2 sm:gap-3 md:right-8 md:top-5">
         {viewers.length > 0 && (
           <div className="flex items-center" aria-label={`Also viewing: ${viewers.map((v) => v.full_name || v.email).join(", ")}`}>
             {viewers.slice(0, 4).map((v, i) => (
@@ -591,7 +591,7 @@ function BoardHeader({
               </span>
             ))}
             {viewers.length > 4 && <span className="ml-1.5 text-xs text-grey">+{viewers.length - 4}</span>}
-            <span className="ml-2 hidden text-xs text-grey sm:inline">viewing now</span>
+            <span className="ml-2 hidden text-xs text-grey lg:inline">viewing now</span>
           </div>
         )}
         {!readOnly && (
@@ -599,7 +599,7 @@ function BoardHeader({
             type="button"
             onClick={onAutomate}
             aria-label="Automate"
-            className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-wash"
+            className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm hover:bg-wash sm:px-3"
           >
             <Zap size={15} /> <span className="hidden sm:inline">Automate</span>
           </button>
@@ -608,7 +608,7 @@ function BoardHeader({
           type="button"
           onClick={() => setMembers(true)}
           aria-label={canInvite ? "Invite" : "People"}
-          className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-wash"
+          className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm hover:bg-wash sm:px-3"
         >
           <UserPlus size={15} /> <span className="hidden sm:inline">{canInvite ? "Invite" : "People"}</span>
         </button>
@@ -624,8 +624,8 @@ function BoardHeader({
       )}
       {integrations && <IntegrationsDialog boardId={boardId} boardName={name} workspaceId={workspace?.id ?? null} onClose={() => setIntegrations(false)} />}
       {duplicating && <DuplicateBoardDialog boardId={boardId} name={name} onClose={() => setDuplicating(false)} />}
-      <p className="text-sm text-grey">{workspaceName}</p>
-      <div className="-ml-1.5 mt-0.5 flex items-center gap-2">
+      <p className="truncate pr-36 text-sm text-grey md:pr-64">{workspaceName}</p>
+      <div className="-ml-1.5 mt-0.5 flex min-w-0 items-center gap-2 pr-20 sm:pr-0">
         {isPrivate && (
           <span title="Private board: only the people on it can see it" className="pl-1.5 text-grey">
             <Lock size={18} aria-label="Private board" />
@@ -635,8 +635,8 @@ function BoardHeader({
           value={name}
           onSave={onRename}
           maxLength={120}
-          className="font-serif text-[30px] leading-tight"
-          inputClassName="font-serif text-[30px] leading-tight w-full max-w-[28rem]"
+          className="font-serif text-[24px] leading-tight md:text-[30px]"
+          inputClassName="font-serif text-[24px] md:text-[30px] leading-tight w-full max-w-[28rem]"
         />
         <button
           ref={anchor}
@@ -745,7 +745,7 @@ function BoardHeader({
           )}
         </Popover>
       </div>
-      <div className="-ml-1.5 mt-1 max-w-2xl">
+      <div className={`-ml-1.5 mt-1 max-w-2xl ${description ? "" : "hidden md:block"}`}>
         <EditableText
           value={description ?? ""}
           onSave={onDescribe}
@@ -757,7 +757,7 @@ function BoardHeader({
         />
       </div>
 
-      <nav className="scroll-quiet -mx-4 mt-4 flex gap-1 overflow-x-auto px-4 text-sm md:mx-0 md:px-0" aria-label="Board views">
+      <nav className="scroll-quiet -mx-4 mt-3 flex gap-1 md:mt-4 overflow-x-auto px-4 text-sm md:mx-0 md:px-0" aria-label="Board views">
         {VIEWS.map((v) => (
           <button
             key={v.id}
@@ -830,12 +830,13 @@ function PersonFilter({
         ref={anchor}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm ${
+        aria-label="Filter by person"
+        className={`flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm sm:py-1 ${
           current ? "border-ink bg-wash" : "border-transparent hover:border-line"
         }`}
       >
         {current ? <Avatar member={current} size={20} /> : <CircleUserRound size={16} className="text-grey" />}
-        Person
+        <span className="hidden sm:inline">Person</span>
       </button>
       <Popover anchorRef={anchor} open={open} onClose={() => setOpen(false)} className="w-60 p-1.5">
         <p className="px-2.5 pb-1 pt-1.5 text-xs text-grey">Show items assigned to</p>

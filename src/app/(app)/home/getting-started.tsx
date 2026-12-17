@@ -95,7 +95,7 @@ export function GettingStarted({ status, boardId }: { status: OnboardingStatus; 
         })}
       </ol>
 
-      <p className="mt-3 text-sm text-grey">
+      <p className="mt-3 text-sm text-grey [@media(hover:none)]:hidden">
         Tip: press{" "}
         <button type="button" onClick={help} className="underline underline-offset-2 hover:text-ink">
           <kbd className="font-mono">?</kbd> for keyboard shortcuts

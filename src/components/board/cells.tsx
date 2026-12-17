@@ -666,7 +666,7 @@ function ValidatedTextCell({
         type="button"
         onClick={() => setEditing(true)}
         aria-label={text ? "Edit" : "Add"}
-        className={`h-full shrink-0 px-2 text-grey ${text ? "opacity-0 group-hover/vt:opacity-100 focus:opacity-100" : "flex-1 text-left"}`}
+        className={`h-full shrink-0 px-2 text-grey ${text ? "opacity-0 group-hover/vt:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" : "flex-1 text-left"}`}
       >
         {text ? <span className="text-xs">Edit</span> : ""}
       </button>

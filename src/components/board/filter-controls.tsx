@@ -28,12 +28,13 @@ function ToolbarButton({
       ref={ref}
       type="button"
       onClick={onClick}
-      className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm ${
+      aria-label={label}
+      className={`flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm sm:py-1 ${
         count ? "border-ink bg-wash" : "border-transparent hover:border-line"
       }`}
     >
       {icon}
-      {label}
+      <span className="hidden sm:inline">{label}</span>
       {count > 0 && <span className="rounded-full bg-ink px-1.5 text-xs leading-5 text-paper">{count}</span>}
     </button>
   );
@@ -92,8 +93,8 @@ export function FilterButton({
             const field = fields.find((f) => f.id === rule.field);
             const kind = valueKind(field, rule.cond);
             return (
-              <div key={rule.id} className="flex items-center gap-2">
-                <span className="w-10 shrink-0 text-right text-xs text-grey">{i === 0 ? "Where" : "and"}</span>
+              <div key={rule.id} className="flex flex-wrap items-center gap-2 border-b border-line pb-2 last:border-0 last:pb-0 sm:flex-nowrap sm:border-0 sm:pb-0">
+                <span className="w-10 shrink-0 text-xs text-grey sm:text-right">{i === 0 ? "Where" : "and"}</span>
                 <select
                   aria-label="Column"
                   value={rule.field}
@@ -101,7 +102,7 @@ export function FilterButton({
                     const f = fields.find((x) => x.id === e.target.value)!;
                     update(rule.id, { field: f.id, cond: CONDITIONS[f.type][0][0], value: undefined });
                   }}
-                  className={`${select} w-36`}
+                  className={`${select} min-w-0 flex-1 sm:w-36 sm:flex-none`}
                 >
                   {fields.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -113,7 +114,7 @@ export function FilterButton({
                   aria-label="Condition"
                   value={rule.cond}
                   onChange={(e) => update(rule.id, { cond: e.target.value as Condition })}
-                  className={`${select} w-36`}
+                  className={`${select} min-w-0 flex-1 sm:w-36 sm:flex-none`}
                 >
                   {field &&
                     CONDITIONS[field.type].map(([c, label]) => (
@@ -122,7 +123,7 @@ export function FilterButton({
                       </option>
                     ))}
                 </select>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 basis-[calc(100%-2.5rem)] sm:basis-auto sm:flex-1">
                   <ValueInput
                     kind={kind}
                     field={field}
@@ -271,7 +272,7 @@ export function SortButton({
                 aria-label="Direction"
                 value={s.dir}
                 onChange={(e) => onChange(sorts.map((x, j) => (j === i ? { ...x, dir: e.target.value as SortRule["dir"] } : x)))}
-                className={`${select} w-36`}
+                className={`${select} w-32 sm:w-36`}
               >
                 <option value="asc">Ascending</option>
                 <option value="desc">Descending</option>

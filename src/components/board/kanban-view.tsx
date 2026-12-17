@@ -4,7 +4,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   pointerWithin,
   useDraggable,
   useDroppable,
@@ -26,7 +27,12 @@ const EMPTY = "__empty";
 /** Cards in lanes, one lane per label of a Status column. Drag a card to change its status. */
 export function KanbanView({ api, items, members, onOpenItem }: ViewProps) {
   const { column, candidates, choose } = viewColumn(api, "kanban", ["status"]);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
+  // Mouse drags after a small move; touch needs a press-and-hold so swiping still scrolls the lanes.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
+    useSensor(KeyboardSensor),
+  );
   const [dragging, setDragging] = useState<Item | null>(null);
 
   if (!column) {
@@ -165,7 +171,12 @@ function Lane({
 function DraggableCard({ api, item, members, onOpen }: { api: BoardApi; item: Item; members: Member[]; onOpen: () => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.id });
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} className={isDragging ? "opacity-40" : ""}>
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className={`select-none [-webkit-touch-callout:none] ${isDragging ? "opacity-40" : ""}`}
+    >
       <Card api={api} item={item} members={members} onOpen={onOpen} />
     </div>
   );

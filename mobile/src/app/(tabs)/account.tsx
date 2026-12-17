@@ -3,23 +3,18 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Avatar } from "@/components/avatar";
 import { Button, ErrorText, PasswordField } from "@/components/form";
 import { useAuth } from "@/lib/auth";
+import { signOut } from "@/lib/push";
 import { SITE_URL, supabase } from "@/lib/supabase";
-import { colors, fonts, labelColor } from "@/lib/theme";
+import { colors, fonts } from "@/lib/theme";
 import type { Profile } from "@/lib/types";
 
 type DeletionCheck = {
   blockers: { workspace_id: string; name: string; reason: "shared" | "paid" }[];
   deletes: { workspace_id: string; name: string }[];
 };
-
-function initials(name: string | null | undefined, email?: string | null) {
-  const parts = (name || email || "?").trim().split(/[\s@._-]+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
 
 export default function AccountScreen() {
   const { session } = useAuth();
@@ -64,8 +59,8 @@ export default function AccountScreen() {
         setDeleting(false);
         return;
       }
-      // The account is gone; drop the stored session, which returns to sign-in.
-      await supabase.auth.signOut({ scope: "local" });
+      // The account and its push tokens are gone; drop what's stored here, which returns to sign-in.
+      await signOut();
       Alert.alert("Account deleted", "Your account has been deleted. Thanks for using Flow.");
     } catch {
       setError("Can't reach Flow. Check your connection and try again.");
@@ -101,9 +96,7 @@ export default function AccountScreen() {
 
           <View style={styles.card}>
             <View style={styles.me}>
-              <View style={[styles.avatar, { backgroundColor: labelColor(profile?.avatar_color ?? "oxblood") }]}>
-                <Text style={styles.avatarText}>{initials(profile?.full_name, profile?.email ?? session?.user.email)}</Text>
-              </View>
+              <Avatar person={profile ?? { full_name: null, email: session?.user.email ?? null, avatar_color: "oxblood" }} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name} numberOfLines={1}>
                   {name}
@@ -117,7 +110,7 @@ export default function AccountScreen() {
             <Pressable onPress={() => Linking.openURL(`${SITE_URL}/settings`)} accessibilityRole="link">
               <Text style={styles.link}>Open account settings</Text>
             </Pressable>
-            <Button title="Sign out" variant="quiet" onPress={() => void supabase.auth.signOut({ scope: "local" })} />
+            <Button title="Sign out" variant="quiet" onPress={() => void signOut()} />
           </View>
 
           <View style={[styles.card, { borderColor: "rgba(122,46,42,0.3)" }]}>
@@ -171,8 +164,6 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 18, gap: 14 },
   cardTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.ink },
   me: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  avatarText: { fontFamily: fonts.sansSemiBold, fontSize: 16, color: "#ffffff" },
   name: { fontFamily: fonts.sansMedium, fontSize: 17, color: colors.ink },
   email: { fontFamily: fonts.sans, fontSize: 14, color: colors.grey },
   hint: { fontFamily: fonts.sans, fontSize: 14, color: colors.grey, lineHeight: 20 },
