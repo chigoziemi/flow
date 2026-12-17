@@ -16,7 +16,7 @@
       "package": "uk.co.regwell.flow",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#F3EFE6",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -41,12 +41,13 @@
         {
           "backgroundColor": "#F3EFE6",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 96
         }
       ],
       [
         "expo-notifications",
         {
+          "icon": "./assets/notification-icon.png",
           "color": "#7A2E2A",
           "defaultChannel": "default"
         }

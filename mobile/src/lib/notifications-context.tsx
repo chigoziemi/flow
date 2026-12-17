@@ -89,15 +89,20 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     if (list) void Notifications.setBadgeCountAsync(unread).catch(() => undefined);
   }, [list, unread]);
 
-  // Tapping a push opens the Notifications tab and marks that one read, whether the
-  // app was running or the tap launched it.
+  // Tapping a push opens its item (or board) and marks it read, whether the app was
+  // running or the tap launched it.
   useEffect(() => {
     if (!userId) return;
     const open = (response: Notifications.NotificationResponse | null) => {
       if (!response) return;
-      const data = response.notification.request.content.data as { notificationId?: string } | undefined;
+      const data = response.notification.request.content.data as
+        | { notificationId?: string; itemId?: string | null; boardId?: string | null }
+        | undefined;
       if (data?.notificationId) void markRead([data.notificationId]);
+      // Open what it's about, with the Notifications tab underneath for Back.
       router.navigate("/notifications");
+      if (data?.itemId) router.push({ pathname: "/item/[id]", params: { id: data.itemId } });
+      else if (data?.boardId) router.push({ pathname: "/board/[id]", params: { id: data.boardId } });
       Notifications.clearLastNotificationResponse();
     };
     void Notifications.getLastNotificationResponseAsync().then(open);

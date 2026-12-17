@@ -47,6 +47,7 @@ function Screens({ ready }: { ready: boolean }) {
       <Stack.Protected guard={Boolean(session)}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="board/[id]" />
+        <Stack.Screen name="item/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />

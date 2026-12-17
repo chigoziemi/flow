@@ -130,9 +130,9 @@ export default function MyWorkScreen() {
           return (
             <View style={[styles.row, index === 0 && styles.rowFirst, index === section.data.length - 1 && styles.rowLast]}>
               <Pressable
-                onPress={() => router.push({ pathname: "/board/[id]", params: { id: item.board_id } })}
+                onPress={() => router.push({ pathname: "/item/[id]", params: { id: item.id } })}
                 accessibilityRole="link"
-                accessibilityHint={board ? `Opens ${board.name}` : undefined}
+                accessibilityHint="Opens the item"
                 style={({ pressed }) => [{ flex: 1, gap: 3 }, pressed && { opacity: 0.6 }]}
               >
                 <Text style={[styles.itemName, section.id === "done" && styles.doneName]} numberOfLines={2}>

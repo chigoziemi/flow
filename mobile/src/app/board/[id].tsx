@@ -178,9 +178,18 @@ export default function BoardScreen() {
                 index === section.data.length - 1 && styles.rowLast,
               ]}
             >
-              <Text style={[styles.itemName, done && styles.doneName]} numberOfLines={3}>
-                {item.name}
-              </Text>
+              <Pressable
+                onPress={() => router.push({ pathname: "/item/[id]", params: { id: item.id } })}
+                accessibilityRole="link"
+                accessibilityHint="Opens the item and its updates"
+                hitSlop={4}
+                style={({ pressed }) => [styles.nameRow, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={[styles.itemName, done && styles.doneName]} numberOfLines={3}>
+                  {item.name}
+                </Text>
+                <Feather name="chevron-right" size={18} color={colors.soft} />
+              </Pressable>
               {subitems > 0 && (
                 <Text style={styles.meta}>
                   {subitems} {subitems === 1 ? "subitem" : "subitems"}
@@ -296,7 +305,8 @@ const styles = StyleSheet.create({
   },
   rowFirst: { borderTopWidth: 1, borderTopLeftRadius: 8, borderTopRightRadius: 10 },
   rowLast: { borderBottomLeftRadius: 8, borderBottomRightRadius: 10 },
-  itemName: { fontFamily: fonts.sansMedium, fontSize: 16, color: colors.ink, lineHeight: 22 },
+  nameRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  itemName: { flex: 1, fontFamily: fonts.sansMedium, fontSize: 16, color: colors.ink, lineHeight: 22 },
   doneName: { color: colors.grey },
   meta: { fontFamily: fonts.sans, fontSize: 13, color: colors.grey, marginTop: -4 },
   cells: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 },

@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -72,7 +73,15 @@ export default function NotificationsScreen() {
             {error && <Text style={styles.error}>{error}</Text>}
           </View>
         }
-        renderItem={({ item }) => <Row n={item} onPress={() => void markRead(item.read_at ? [] : [item.id])} />}
+        renderItem={({ item }) => (
+          <Row
+            n={item}
+            onPress={() => {
+              void markRead(item.read_at ? [] : [item.id]);
+              openTarget(item);
+            }}
+          />
+        )}
         ItemSeparatorComponent={() => <View style={{ height: 6 }} />}
         ListEmptyComponent={
           list === null ? (
@@ -101,7 +110,7 @@ function Row({ n, onPress }: { n: FlowNotification; onPress: () => void }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${unread ? "Unread. " : ""}${lead}${rest}. ${timeAgo(n.created_at)}`}
-      accessibilityHint={unread ? "Marks it read" : undefined}
+      accessibilityHint={n.item || n.board ? "Opens it" : unread ? "Marks it read" : undefined}
       style={({ pressed }) => [styles.row, unread && styles.rowUnread, pressed && { opacity: 0.85 }]}
     >
       <View>
@@ -136,6 +145,12 @@ function Row({ n, onPress }: { n: FlowNotification; onPress: () => void }) {
       {unread && <View style={styles.unreadDot} />}
     </Pressable>
   );
+}
+
+/** Opens what a notification is about: its item, or else its board. */
+function openTarget(n: FlowNotification) {
+  if (n.item_id && n.item) router.push({ pathname: "/item/[id]", params: { id: n.item_id } });
+  else if (n.board_id && n.board) router.push({ pathname: "/board/[id]", params: { id: n.board_id } });
 }
 
 /** Explains why pushes aren't arriving, when there's something the person (or we) can do. */
