@@ -14,6 +14,7 @@ import { useToast } from "../ui/toast";
 import { Battery, BarList, breakdown, DeadlineList, SliceTable, StatTile } from "./widgets";
 import { useConfirm } from "../ui/confirm";
 import { useRefreshOnReturn } from "@/lib/use-refresh-on-return";
+import { HelpLink } from "@/components/help/help-link";
 
 const TYPES: { type: WidgetType; label: string; hint: string }[] = [
   { type: "number", label: "Number", hint: "Count items, or add up a Numbers column" },
@@ -75,7 +76,9 @@ export function DashboardView({ initial }: { initial: DashboardData }) {
         {widgets.length === 0 ? (
           <div className="mx-auto max-w-md rounded-lg border border-dashed border-line px-6 py-12 text-center">
             <p className="font-serif text-xl">An empty dashboard</p>
-            <p className="mt-1 text-sm text-grey">Add widgets to see progress, workload and deadlines across your boards.</p>
+            <p className="mt-1 text-sm text-grey">
+              Add widgets to see progress, workload and deadlines across your boards. <HelpLink article="dashboards" />
+            </p>
             <button
               type="button"
               onClick={() => setEditing("new")}

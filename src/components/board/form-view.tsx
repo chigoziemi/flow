@@ -8,6 +8,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { FORM_TYPES, type BoardForm, type Column, type FormField } from "@/lib/types";
 import { useToast } from "../ui/toast";
 import type { BoardApi } from "./use-board";
+import { HelpLink } from "@/components/help/help-link";
 
 type Patch = Partial<Pick<BoardForm, "title" | "description" | "name_label" | "success_message" | "fields" | "group_id" | "enabled">>;
 
@@ -78,7 +79,7 @@ export function FormView({ api }: { api: BoardApi }) {
         <h2 className="mt-4 font-serif text-2xl">Collect requests with a form</h2>
         <p className="mt-2 text-grey">
           Share a link, and every answer becomes a new {api.board.item_label.toLowerCase()} on this board. People
-          don&apos;t need a Flow account to fill it in.
+          don&apos;t need a Flow account to fill it in. <HelpLink article="forms" />
         </p>
         <button
           type="button"

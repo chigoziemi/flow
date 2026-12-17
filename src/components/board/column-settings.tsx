@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Column } from "@/lib/types";
 import { useComputed } from "./computed-context";
 import type { BoardApi } from "./use-board";
+import { HelpLink } from "@/components/help/help-link";
 
 /** Column types that need setting up before they show anything. */
 export const CONFIGURABLE = ["formula", "connect", "mirror"] as const;
@@ -169,7 +170,8 @@ function FormulaSettings({ api, column, onClose, onCancel }: SettingsProps) {
         Use <code>{"{Column name}"}</code> for a column, numbers, <code>&quot;text&quot;</code>, and{" "}
         <code>+ - * / ( )</code>. Compare with <code>= &lt;&gt; &lt; &gt;</code>. Functions: IF, SUM, AVG, MIN, MAX,
         ROUND, ROUNDUP, ROUNDDOWN, ABS, AND, OR, NOT, CONCAT, TODAY(), DAYS(a, b). Dates count in days, so{" "}
-        <code>{"{Due date} - TODAY()"}</code> is the days left.
+        <code>{"{Due date} - TODAY()"}</code> is the days left.{" "}
+        <HelpLink article="formulas" className="text-xs">Formula guide and examples</HelpLink>
       </p>
       {check.error && (
         <p role="alert" className="mt-3 rounded-md bg-oxblood-tint px-3 py-2 text-sm text-oxblood">

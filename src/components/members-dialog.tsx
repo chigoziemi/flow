@@ -18,6 +18,7 @@ import type { Access, Member, Role } from "@/lib/types";
 import { Avatar } from "./ui/avatar";
 import { useToast } from "./ui/toast";
 import { useConfirm } from "./ui/confirm";
+import { HelpLink } from "@/components/help/help-link";
 
 /** access/added are known on a board: what they can do there, and whether they were added to it. */
 type Row = Member & { role: Role; access?: Access; added?: boolean };
@@ -200,7 +201,8 @@ export function MembersDialog({
                   ? "This board is private: only the people listed here can see it."
                   : board
                     ? "Members can see and edit all of this workspace\u2019s boards, viewers can only look. Guests see only this board."
-                    : "Members can see and edit all of this workspace\u2019s boards; viewers can only look."}
+                    : "Members can see and edit all of this workspace\u2019s boards; viewers can only look."}{" "}
+              <HelpLink article={board ? "private-boards-and-guests" : "invite-and-roles"}>About roles and guests</HelpLink>
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-grey hover:bg-wash">

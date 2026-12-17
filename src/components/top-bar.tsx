@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, Keyboard, ListChecks, LogOut, Menu, Search, Settings } from "lucide-react";
+import { Download, Keyboard, LifeBuoy, ListChecks, LogOut, Menu, Search, Settings, Sparkles } from "lucide-react";
+import { NewsDot } from "@/components/help/news-dot";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { SharedBoard, WorkspaceWithBoards } from "@/lib/data";
@@ -105,6 +106,25 @@ export function TopBar({
             <Keyboard size={15} className="opacity-70" /> Keyboard shortcuts
             <kbd className="ml-auto font-mono text-[11px] text-grey">?</kbd>
           </button>
+          <a
+            href="/help"
+            target="_blank"
+            rel="noopener"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm hover:bg-wash"
+          >
+            <LifeBuoy size={15} className="opacity-70" /> Help centre
+          </a>
+          <a
+            href="/help/whats-new"
+            target="_blank"
+            rel="noopener"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm hover:bg-wash"
+          >
+            <Sparkles size={15} className="opacity-70" /> What&apos;s new
+            <NewsDot className="ml-auto" />
+          </a>
           {install && (
             <button
               type="button"

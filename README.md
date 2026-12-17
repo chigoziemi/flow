@@ -125,6 +125,13 @@ npm run dev
 - **Dialogs**: never `window.confirm`/`alert`; use `useConfirm()` from `src/components/ui/confirm.tsx`.
 - **Styling**: Regwell palette and fonts in `src/app/globals.css`; label colours are stored as keys
   (`sage`, `ochre`, …) and resolved to CSS variables, so dark mode can adjust them.
+- **Help centre**: public pages at `/help` (guides), `/help/{slug}` and `/help/whats-new`. Guides
+  are TS modules in `src/content/help/` (a small Markdown subset rendered by
+  `src/components/help/markdown.tsx`), listed in reading order in `src/content/help/index.ts`.
+  Announcements live in `src/content/whats-new.ts`, newest first; a dot shows on Help in the
+  sidebar and account menu until the user opens What's new (kept in `localStorage`). Link to a
+  guide from the app with `<HelpLink article="slug" />`.
+  **When you ship a feature**: update or add its guide, and add a What's new entry.
 
 ## Roadmap
 

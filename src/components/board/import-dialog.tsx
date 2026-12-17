@@ -15,6 +15,7 @@ import {
 import { COLUMN_TYPES, type ColumnType, type ItemData, type Member } from "@/lib/types";
 import { useToast } from "../ui/toast";
 import type { BoardApi } from "./use-board";
+import { HelpLink } from "@/components/help/help-link";
 
 type Mapping = { kind: "name" } | { kind: "skip" } | { kind: "existing"; columnId: string } | { kind: "new"; type: ColumnType };
 type Sheet = { file: string; headers: string[]; rows: RawCell[][]; truncated: boolean };
@@ -175,7 +176,10 @@ export function ImportDialog({ api, members, onClose }: { api: BoardApi; members
             <h2 id="import-title" className="font-serif text-2xl">
               Import {label}s
             </h2>
-            <p className="mt-0.5 text-sm text-grey">From a CSV or Excel (.xlsx) file. The first row should be the column names.</p>
+            <p className="mt-0.5 text-sm text-grey">
+              From a CSV or Excel (.xlsx) file. The first row should be the column names.{" "}
+              <HelpLink article="import-and-export" />
+            </p>
           </div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="rounded-md p-1.5 text-grey hover:bg-wash">
             <X size={20} />

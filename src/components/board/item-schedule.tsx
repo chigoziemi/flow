@@ -8,6 +8,7 @@ import type { Item, Recurrence, Reminder, RepeatFreq } from "@/lib/types";
 import { useToast } from "../ui/toast";
 import { asTimeline } from "./cells";
 import type { BoardApi } from "./use-board";
+import { HelpLink } from "@/components/help/help-link";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -266,7 +267,8 @@ function RepeatSection({ api, item }: { api: BoardApi; item: Item }) {
         <Repeat size={16} /> Repeat
       </h3>
       <p className="mt-0.5 text-sm text-grey">
-        Add a fresh copy of this {api.board.item_label.toLowerCase()} on a schedule, with its statuses cleared.
+        Add a fresh copy of this {api.board.item_label.toLowerCase()} on a schedule, with its statuses cleared.{" "}
+        <HelpLink article="reminders-and-repeating" className="text-xs" />
       </p>
 
       {rule === undefined ? (

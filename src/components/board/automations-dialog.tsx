@@ -11,6 +11,7 @@ import { COMPUTED_TYPES } from "@/lib/types";
 import { useToast } from "../ui/toast";
 import type { BoardApi } from "./use-board";
 import { useConfirm } from "../ui/confirm";
+import { HelpLink } from "@/components/help/help-link";
 
 const MAX_AUTOMATIONS = 25;
 
@@ -157,7 +158,10 @@ export function AutomationsDialog({ api, members, onClose }: { api: BoardApi; me
             <h2 id="automations-title" className="font-serif text-2xl">
               Automations
             </h2>
-            <p className="mt-0.5 text-sm text-grey">Let {api.board.name} do the routine work: when something happens, Flow does the rest.</p>
+            <p className="mt-0.5 text-sm text-grey">
+              Let {api.board.name} do the routine work: when something happens, Flow does the rest.{" "}
+              <HelpLink article="automations" />
+            </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-grey hover:bg-wash">
             <X size={20} />

@@ -14,6 +14,7 @@ import {
   type WorkspaceUsage,
 } from "@/lib/plans";
 import { choosePlan, openPortal, refreshBilling } from "./actions";
+import { HelpLink } from "@/components/help/help-link";
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -93,7 +94,8 @@ export function BillingView({
       <h1 className="font-serif text-4xl">Plan and billing</h1>
       <p className="mt-1 text-grey">
         Plans are per workspace and charged per member. You&apos;re on <strong className="text-ink">{PLANS[current].name}</strong>
-        {currentInterval && current !== "free" ? `, billed ${currentInterval === "year" ? "yearly" : "monthly"}` : ""}.
+        {currentInterval && current !== "free" ? `, billed ${currentInterval === "year" ? "yearly" : "monthly"}` : ""}.{" "}
+        <HelpLink article="plans-and-billing">How plans work</HelpLink>
       </p>
 
       {finishing && (

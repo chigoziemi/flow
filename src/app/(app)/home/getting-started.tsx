@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/toast";
 import { useShortcutsHelp } from "@/components/shortcuts";
 import { useInstall } from "@/components/pwa";
 import { dismissOnboarding } from "./actions";
+import { HelpLink } from "@/components/help/help-link";
 
 export type OnboardingStatus = {
   item: boolean;
@@ -95,7 +96,10 @@ export function GettingStarted({ status, boardId }: { status: OnboardingStatus; 
         })}
       </ol>
 
-      <p className="mt-3 text-sm text-grey [@media(hover:none)]:hidden">
+      <p className="mt-3 text-sm text-grey">
+        New to Flow? <HelpLink article="flow-basics">Read Flow in five minutes</HelpLink>
+      </p>
+      <p className="mt-1 text-sm text-grey [@media(hover:none)]:hidden">
         Tip: press{" "}
         <button type="button" onClick={help} className="underline underline-offset-2 hover:text-ink">
           <kbd className="font-mono">?</kbd> for keyboard shortcuts

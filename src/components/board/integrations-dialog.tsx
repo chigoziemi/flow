@@ -9,6 +9,7 @@ import { timeAgo } from "@/lib/time";
 import { planMessage } from "@/lib/plans";
 import { useConfirm } from "../ui/confirm";
 import { useToast } from "../ui/toast";
+import { HelpLink } from "@/components/help/help-link";
 
 type Hook = Database["public"]["Tables"]["webhooks"]["Row"];
 type Delivery = Database["public"]["Tables"]["webhook_deliveries"]["Row"];
@@ -164,7 +165,8 @@ export function IntegrationsDialog({
               Send changes on {boardName} to Slack, or to your own systems with a webhook.{" "}
               <Link href="/developers#webhooks" className="text-ink underline underline-offset-2">
                 How webhooks work
-              </Link>
+              </Link>{" "}
+              <HelpLink article="integrations" />
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-grey hover:bg-wash">

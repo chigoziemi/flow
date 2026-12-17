@@ -8,6 +8,7 @@ import { asPeople, DONE_RE } from "@/lib/values";
 import { Avatar } from "../ui/avatar";
 import { asTimeline } from "./cells";
 import { ColumnPicker, NeedsColumn, type ViewProps } from "./view-common";
+import { HelpLink } from "@/components/help/help-link";
 
 const WEEKS = 8;
 const UNASSIGNED = "__nobody";
@@ -267,7 +268,8 @@ export function WorkloadView({ api, items, members, onOpenItem }: ViewProps) {
         )}
 
         <p className="mt-4 text-xs text-grey">
-          Work is spread over each item&apos;s weekdays; everyone assigned carries all of it.
+          Work is spread over each item&apos;s weekdays; everyone assigned carries all of it.{" "}
+          <HelpLink article="workload" className="text-xs" />
           {skipped > 0 && ` ${skipped} done ${skipped === 1 ? "item is" : "items are"} left out.`}
         </p>
       </div>

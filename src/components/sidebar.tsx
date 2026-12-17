@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  LifeBuoy,
   ChevronDown,
   CreditCard,
   ScrollText,
@@ -22,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { NewsDot } from "@/components/help/news-dot";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createDashboard, createWorkspace, deleteWorkspace, renameWorkspace } from "@/app/(app)/actions";
@@ -243,6 +245,15 @@ function SidebarBody({
           >
             <Trash2 size={15} className="opacity-70" /> Trash
           </Link>
+          <a
+            href="/help"
+            target="_blank"
+            rel="noopener"
+            className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-grey hover:bg-wash hover:text-ink"
+          >
+            <LifeBuoy size={15} className="opacity-70" /> Help and what&apos;s new
+            <NewsDot className="ml-auto" />
+          </a>
         </div>
       </nav>
     </>

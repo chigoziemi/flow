@@ -72,6 +72,9 @@ export default function Landing() {
           <a href="#pricing" className="hidden rounded-md px-3 py-1.5 hover:bg-wash sm:block">
             Pricing
           </a>
+          <Link href="/help" className="hidden rounded-md px-3 py-1.5 hover:bg-wash md:block">
+            Help
+          </Link>
           <Link href="/login" className="rounded-md px-3 py-1.5 hover:bg-wash">
             Sign in
           </Link>
@@ -272,6 +275,9 @@ export default function Landing() {
           </Link>
           <Link href="/signup" className="hover:text-ink">
             Create an account
+          </Link>
+          <Link href="/help" className="hover:text-ink">
+            Help
           </Link>
           <Link href="/developers" className="hover:text-ink">
             API

@@ -1,0 +1,103 @@
+import type { WhatsNewEntry } from "@/lib/help";
+
+/**
+ * What's new in Flow, newest first. Add an entry with every feature people would notice; the
+ * newest date lights the "new" dot on the Help link for anyone who hasn't read it yet.
+ */
+export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    date: "2026-12-17",
+    title: "A Help centre, and this page",
+    body: `Every feature now has a short guide, with search. Look for **Learn how** links in Flow's dialogs, or open **Help** from the sidebar. New features will be announced here, with a dot on **Help** until you've seen them.`,
+    article: "flow-basics",
+  },
+  {
+    date: "2026-12-17",
+    title: "Flow fits your phone and tablet",
+    body: `Boards are easier to use on small screens:
+- a shorter board header, so more of your work fits on screen,
+- table columns that make room for Status and Owner next to the name,
+- a phone calendar with a dot for each item, and the day's items listed underneath,
+- press and hold a Kanban card to drag it to another lane,
+- buttons that used to need a mouse pointer now always show on touch screens.`,
+    article: "install-and-shortcuts",
+  },
+  {
+    date: "2026-12-16",
+    title: "Plans, billing and the audit log",
+    body: `Workspaces can now move to **Pro** or **Business**. Free stays free, with up to 3 members and 5 boards. Business adds Slack, webhooks, the API and an **audit log** of who changed members, access, boards and billing.`,
+    article: "plans-and-billing",
+  },
+  {
+    date: "2026-12-16",
+    title: "Hand over a workspace, or delete your account",
+    body: `Owners can make someone else the owner from the members list. You can also delete your account from **Account settings**; your updates stay on shared boards without your name.`,
+    article: "account-settings",
+  },
+  {
+    date: "2026-12-16",
+    title: "Reminders, repeating items, Workload and baselines",
+    body: `- **Remind me** about any item, from its new **Schedule** tab.
+- Make routine items **repeat** daily, on weekdays, weekly or monthly.
+- The **Workload** view shows each person's load per week against their capacity.
+- Save a **baseline** on the Timeline to see how far work has slipped from the plan.`,
+    article: "reminders-and-repeating",
+  },
+  {
+    date: "2026-12-16",
+    title: "Install Flow, and keyboard shortcuts",
+    body: `Install Flow as an app on your computer or phone. Press **?** for keyboard shortcuts, such as **G** then **M** for My work and **N** for a new item. New workspaces get a **Getting started** checklist on Home.`,
+    article: "install-and-shortcuts",
+  },
+  {
+    date: "2026-12-16",
+    title: "Slack, webhooks and an API",
+    body: `Post board changes to a Slack channel, send signed webhooks to your own systems, or read and change boards with the REST API and a personal token.`,
+    article: "integrations",
+  },
+  {
+    date: "2026-12-15",
+    title: "Trash, archive, private boards and view-only access",
+    body: `Deleted items, groups and boards wait in the **Trash** for 30 days. **Archive** finished boards to keep them out of the way. Make a board **private**, or give people **view-only** access.`,
+    article: "trash-and-archive",
+  },
+  {
+    date: "2026-12-15",
+    title: "Import, formulas, connected boards and time tracking",
+    body: `Import a CSV or Excel file into a board. New columns: **Formula**, **Connect boards**, **Mirror** and **Time tracking**.`,
+    article: "formulas",
+  },
+  {
+    date: "2026-12-15",
+    title: "Subitems, guests, dependencies and a daily email",
+    body: `Break items into **subitems**, invite **guests** to a single board, mark items that **wait on** others (with arrows on the Timeline), and get a morning email of anything you've missed.`,
+    article: "private-boards-and-guests",
+  },
+  {
+    date: "2026-12-15",
+    title: "My work, search and item history",
+    body: `**My work** lists everything assigned to you across boards. **Search** (Ctrl K) finds boards, items and updates. Each item has an **Activity** tab, and boards can be duplicated or exported to CSV.`,
+    article: "my-work-and-search",
+  },
+  {
+    date: "2026-12-15",
+    title: "Automations, dashboards, forms and templates",
+    body: `Let **automations** do routine steps, see several boards on a **dashboard**, collect requests with a **form**, attach **files**, and start boards from **templates**.`,
+    article: "automations",
+  },
+  {
+    date: "2026-12-15",
+    title: "Kanban, Calendar and Timeline views",
+    body: `See a board as cards in lanes, on a calendar, or as a Gantt chart, with filters and sorting that carry across every view.`,
+    article: "board-views",
+  },
+  {
+    date: "2026-12-15",
+    title: "Updates, @mentions and live changes",
+    body: `Talk about work on each item, @mention teammates, and see everyone's changes the moment they happen.`,
+    article: "updates-and-files",
+  },
+];
+
+/** Date of the newest entry: people who haven't seen it get the "new" dot. */
+export const LATEST_NEWS = WHATS_NEW[0].date;

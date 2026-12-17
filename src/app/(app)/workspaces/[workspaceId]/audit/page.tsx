@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import type { WorkspaceUsage } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import type { Member } from "@/lib/types";
+import { HelpLink } from "@/components/help/help-link";
 
 export const metadata: Metadata = { title: "Audit log" };
 
@@ -62,7 +63,9 @@ async function AuditLoader({
     <>
       <p className="text-sm text-grey">{name}</p>
       <h1 className="font-serif text-4xl">Audit log</h1>
-      <p className="mt-1 text-grey">Who changed members, access, boards, integrations and billing, and when. Kept for a year.</p>
+      <p className="mt-1 text-grey">Who changed members, access, boards, integrations and billing, and when. Kept for a year.{" "}
+        <HelpLink article="audit-log" />
+      </p>
     </>
   );
 
