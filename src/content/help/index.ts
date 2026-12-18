@@ -8,6 +8,7 @@ import { article as columns } from "./columns";
 import { article as connectAndMirror } from "./connect-and-mirror";
 import { article as dashboards } from "./dashboards";
 import { article as dependencies } from "./dependencies";
+import { article as docs } from "./docs";
 import { article as flowBasics } from "./flow-basics";
 import { article as forms } from "./forms";
 import { article as formulas } from "./formulas";
@@ -34,6 +35,7 @@ export const ARTICLES: HelpArticle[] = [
   columns,
   itemsAndSubitems,
   updatesAndFiles,
+  docs,
   myWorkAndSearch,
   dependencies,
   remindersAndRepeating,

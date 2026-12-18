@@ -6,6 +6,12 @@ import type { WhatsNewEntry } from "@/lib/help";
  */
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    date: "2026-12-18",
+    title: "Docs: write together, live",
+    body: `Workspaces now have **docs** for meeting notes, plans and briefs. Choose **New doc** from a workspace's **⋯** menu, type **/** to add headings, lists, tables and images, and write with your team at the same time, with everyone's cursor on the page. Docs are in search, can be made private, and go to the Trash when deleted.`,
+    article: "docs",
+  },
+  {
     date: "2026-12-17",
     title: "A Help centre, and this page",
     body: `Every feature now has a short guide, with search. Look for **Learn how** links in Flow's dialogs, or open **Help** from the sidebar. New features will be announced here, with a dot on **Help** until you've seen them.`,

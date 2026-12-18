@@ -17,11 +17,14 @@ import type {
   WorkspaceRole,
 } from "./types";
 import { byPosition } from "./position";
+import { colorHex } from "./colors";
 
 export type WorkspaceWithBoards = Workspace & {
   /** Boards in the sidebar: not archived. */
   boards: Pick<Board, "id" | "name" | "position" | "private">[];
   dashboards: { id: string; name: string; position: number }[];
+  /** Docs this person can open (private ones only if they're allowed). */
+  docs: { id: string; title: string; icon: string | null; position: number; private: boolean }[];
   /** The signed-in person's role here. */
   role: WorkspaceRole;
   memberCount: number;
@@ -41,7 +44,7 @@ export const getShell = cache(async () => {
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase
       .from("workspaces")
-      .select("*, boards(id, name, position, private, archived_at), dashboards(id, name, position), workspace_members(user_id, role)")
+      .select("*, boards(id, name, position, private, archived_at), dashboards(id, name, position), docs(id, title, icon, position, private), workspace_members(user_id, role)")
       .order("created_at"),
     supabase.from("board_guests").select("created_at, boards(id, name, archived_at)").eq("user_id", userId).order("created_at"),
   ]);
@@ -54,6 +57,7 @@ export const getShell = cache(async () => {
         .map((b) => ({ id: b.id, name: b.name, position: b.position, private: b.private }))
         .sort(byPosition),
       dashboards: [...w.dashboards].sort(byPosition),
+      docs: [...w.docs].sort(byPosition),
       role: members.find((m) => m.user_id === userId)?.role,
       memberCount: members.length,
     }))
@@ -196,6 +200,46 @@ export async function getDashboard(dashboardId: string): Promise<DashboardData |
   };
 }
 
+export type DocData = {
+  doc: { id: string; title: string; icon: string | null; private: boolean; createdBy: string | null; updatedAt: string };
+  workspace: Pick<Workspace, "id" | "name">;
+  /** Viewers read; everyone else in the workspace edits. */
+  canEdit: boolean;
+  /** The creator, owners and admins can make it private. */
+  canSetPrivate: boolean;
+  me: { id: string; name: string; color: string };
+};
+
+/** A doc's details (its content is loaded in the browser, through load_doc). */
+export async function getDoc(docId: string): Promise<DocData | null> {
+  const shell = await getShell();
+  if (!shell) return null;
+  const supabase = await createClient();
+  const { data: doc } = await supabase
+    .from("docs")
+    .select("id, title, icon, private, created_by, updated_at, workspace_id")
+    .eq("id", docId)
+    .maybeSingle();
+  if (!doc) return null;
+  const ws = shell.workspaces.find((w) => w.id === doc.workspace_id);
+  if (!ws) return null;
+  const me = shell.profile;
+  return {
+    doc: {
+      id: doc.id,
+      title: doc.title,
+      icon: doc.icon,
+      private: doc.private,
+      createdBy: doc.created_by,
+      updatedAt: doc.updated_at,
+    },
+    workspace: { id: ws.id, name: ws.name },
+    canEdit: ws.role !== "viewer",
+    canSetPrivate: ws.role !== "viewer" && (doc.created_by === me.id || ws.role === "owner" || ws.role === "admin"),
+    me: { id: me.id, name: me.full_name || me.email || "Someone", color: colorHex(me.avatar_color) },
+  };
+}
+
 export type MyWorkData = {
   items: Item[];
   boards: { id: string; name: string; workspaceName: string }[];
@@ -251,7 +295,9 @@ export async function getTrash(): Promise<{ trash: TrashRow[]; archived: Archive
       .order("archived_at", { ascending: false }),
   ]);
   // Boards of item and group entries are still readable; trashed boards are not, so use the entry's name.
-  const boardIds = [...new Set((trash ?? []).filter((t) => t.kind !== "board").map((t) => t.board_id))];
+  const boardIds = [
+    ...new Set((trash ?? []).flatMap((t) => (t.kind !== "board" && t.board_id ? [t.board_id] : []))),
+  ];
   const deleterIds = [...new Set((trash ?? []).flatMap((t) => (t.deleted_by ? [t.deleted_by] : [])))];
   const [{ data: boards }, { data: people }] = await Promise.all([
     boardIds.length ? supabase.from("boards").select("id, name").in("id", boardIds) : { data: [] },
@@ -264,7 +310,7 @@ export async function getTrash(): Promise<{ trash: TrashRow[]; archived: Archive
     trash: (trash ?? []).map(({ workspaces, ...t }) => ({
       ...(t as TrashEntry),
       daysLeft: Math.max(0, 30 - Math.floor((now - new Date(t.deleted_at).getTime()) / 86_400_000)),
-      boardName: t.kind === "board" ? t.name : (boardName.get(t.board_id) ?? ""),
+      boardName: t.kind === "board" ? t.name : t.board_id ? (boardName.get(t.board_id) ?? "") : "",
       workspaceName: workspaces?.name ?? "",
       deletedByName: (t.deleted_by && personName.get(t.deleted_by)) || null,
     })),

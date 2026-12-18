@@ -5,7 +5,7 @@ export const FILE_BUCKET = "board-files";
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /** Keeps the original name readable while making it safe as a storage key. */
-function safeName(name: string) {
+export function safeName(name: string) {
   const cleaned = name.normalize("NFKD").replace(/[^\w.\- ]+/g, "").replace(/\s+/g, "-").slice(-100);
   return cleaned || "file";
 }

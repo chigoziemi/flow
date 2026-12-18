@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Gauge, LayoutGrid, MessageCircle, Search } from "lucide-react";
+import { FileText, Gauge, LayoutGrid, MessageCircle, Rows3, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { SharedBoard, WorkspaceWithBoards } from "@/lib/data";
@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Result = {
   key: string;
-  kind: "board" | "dashboard" | "item" | "update";
+  kind: "board" | "dashboard" | "doc" | "item" | "update";
   title: string;
   detail: string;
   href: string;
@@ -18,18 +18,27 @@ type Result = {
 const SECTIONS: { kind: Result["kind"]; label: string }[] = [
   { kind: "board", label: "Boards" },
   { kind: "dashboard", label: "Dashboards" },
+  { kind: "doc", label: "Docs" },
   { kind: "item", label: "Items" },
   { kind: "update", label: "Updates" },
 ];
 
-const ICONS = { board: LayoutGrid, dashboard: Gauge, item: FileText, update: MessageCircle };
+const ICONS = { board: LayoutGrid, dashboard: Gauge, doc: FileText, item: Rows3, update: MessageCircle };
+
+/** The words around the first match, for a doc found by its text. */
+function snippet(text: string, q: string) {
+  const at = text.toLowerCase().indexOf(q.toLowerCase());
+  if (at < 0) return "";
+  const start = Math.max(0, at - 30);
+  return (start > 0 ? "…" : "") + text.slice(start, at + q.length + 40).replace(/\s+/g, " ").trim() + "…";
+}
 
 /** Escapes LIKE wildcards so a search for "50%" means the text "50%". */
 function likePattern(q: string) {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-/** Search everything you can see: boards, dashboards, items and updates. */
+/** Search everything you can see: boards, dashboards, docs, items and updates. */
 export function SearchDialog({
   workspaces,
   shared = [],
@@ -47,7 +56,7 @@ export function SearchDialog({
   const latest = useRef("");
   const q = query.trim();
 
-  // Boards and dashboards are already loaded; items and updates come from the database.
+  // Boards and dashboards are already loaded; docs, items and updates come from the database.
   const local = useMemo(() => {
     if (!q) return [];
     const needle = q.toLowerCase();
@@ -71,7 +80,10 @@ export function SearchDialog({
     const timer = setTimeout(async () => {
       const supabase = createClient();
       const pattern = likePattern(q);
-      const [items, updates] = await Promise.all([
+      const wsName = new Map(workspaces.map((w) => [w.id, w.name]));
+      const [docsByTitle, docsByText, items, updates] = await Promise.all([
+        supabase.from("docs").select("id, title, workspace_id").ilike("title", pattern).limit(6),
+        supabase.from("docs").select("id, title, workspace_id, content_text").ilike("content_text", pattern).limit(6),
         supabase.from("items").select("id, name, board_id, boards(name)").ilike("name", pattern).limit(12),
         supabase
           .from("item_updates")
@@ -81,9 +93,22 @@ export function SearchDialog({
           .limit(6),
       ]);
       if (latest.current !== q) return;
+      const docs = new Map<string, Result>();
+      for (const d of [...(docsByTitle.data ?? []), ...(docsByText.data ?? [])]) {
+        if (docs.has(d.id)) continue;
+        const text = "content_text" in d && typeof d.content_text === "string" ? snippet(d.content_text, q) : "";
+        docs.set(d.id, {
+          key: `doc${d.id}`,
+          kind: "doc",
+          title: d.title || "Untitled doc",
+          detail: text || wsName.get(d.workspace_id) || "",
+          href: `/docs/${d.id}`,
+        });
+      }
       setRemote({
         q,
         results: [
+          ...docs.values(),
           ...(items.data ?? []).map(
             (i): Result => ({
               key: `i${i.id}`,
@@ -106,7 +131,7 @@ export function SearchDialog({
       });
     }, 200);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, workspaces]);
 
   const fromServer = remote.q === q ? remote.results : [];
   const results = [...local, ...fromServer];
@@ -153,7 +178,7 @@ export function SearchDialog({
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Search boards, items and updates"
+            placeholder="Search boards, docs, items and updates"
             role="combobox"
             aria-expanded={results.length > 0}
             aria-controls={listId}

@@ -89,7 +89,7 @@ export type WorkspaceRole = Database["public"]["Enums"]["workspace_role"];
 export type Role = WorkspaceRole | "guest";
 /** What the signed-in person can do on a board. */
 export type Access = "edit" | "view";
-export type TrashEntry = Row<"trash"> & { kind: "item" | "group" | "board" };
+export type TrashEntry = Row<"trash"> & { kind: "item" | "group" | "board" | "doc" };
 
 /** `item_id` is waiting on `depends_on`. */
 export type Dependency = Row<"item_dependencies">;

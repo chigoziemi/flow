@@ -12,7 +12,7 @@ export const article: HelpArticle = {
 
 ## Search everything
 
-Use **Search** at the top of the screen (Ctrl K, or ⌘ K on a Mac) to find boards, items and updates across all your boards.
+Use **Search** at the top of the screen (Ctrl K, or ⌘ K on a Mac) to find boards, docs, items and updates across everything you can see.
 
 ## Search and filter a board
 

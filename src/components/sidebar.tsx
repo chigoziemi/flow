@@ -7,6 +7,7 @@ import {
   CreditCard,
   ScrollText,
   ChevronRight,
+  FileText,
   Gauge,
   Home,
   ListChecks,
@@ -26,7 +27,7 @@ import Link from "next/link";
 import { NewsDot } from "@/components/help/news-dot";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { createDashboard, createWorkspace, deleteWorkspace, renameWorkspace } from "@/app/(app)/actions";
+import { createDashboard, createDoc, createWorkspace, deleteWorkspace, renameWorkspace } from "@/app/(app)/actions";
 import { NewBoardDialog } from "./new-board-dialog";
 import { colorVar } from "@/lib/colors";
 import type { SharedBoard, WorkspaceWithBoards } from "@/lib/data";
@@ -293,7 +294,10 @@ function WorkspaceSection({
   const dashboards = query
     ? workspace.dashboards.filter((d) => d.name.toLowerCase().includes(query))
     : workspace.dashboards;
-  if (query && boards.length === 0 && dashboards.length === 0) return null;
+  const docs = query
+    ? workspace.docs.filter((d) => (d.title || "Untitled doc").toLowerCase().includes(query))
+    : workspace.docs;
+  if (query && boards.length === 0 && dashboards.length === 0 && docs.length === 0) return null;
 
   return (
     <div className="pt-2">
@@ -380,6 +384,19 @@ function WorkspaceSection({
           >
             New dashboard
           </MenuItem>}
+          {canCreate && <MenuItem
+            icon={<FileText size={14} />}
+            onClick={() => {
+              setMenuOpen(false);
+              setOpen(true);
+              startTransition(async () => {
+                const res = await createDoc(workspace.id);
+                if (res?.error) toast(res.error);
+              });
+            }}
+          >
+            New doc
+          </MenuItem>}
           <MenuItem
             icon={<CreditCard size={14} />}
             onClick={() => {
@@ -417,7 +434,7 @@ function WorkspaceSection({
               icon={<Trash2 size={14} />}
               onClick={async () => {
                 setMenuOpen(false);
-                if (!(await ask({ title: `Delete "${workspace.name}"?`, message: "All of its boards and dashboards will be deleted. This can't be undone.", confirmLabel: "Delete workspace" }))) return;
+                if (!(await ask({ title: `Delete "${workspace.name}"?`, message: "All of its boards, dashboards and docs will be deleted. This can't be undone.", confirmLabel: "Delete workspace" }))) return;
                 startTransition(async () => {
                   const res = await deleteWorkspace(workspace.id);
                   if (res?.error) toast(res.error);
@@ -467,6 +484,27 @@ function WorkspaceSection({
                 >
                   <Gauge size={15} className="shrink-0 opacity-60" />
                   <span className="truncate">{d.name}</span>
+                </Link>
+              </li>
+            );
+          })}
+          {docs.map((d) => {
+            const active = pathname === `/docs/${d.id}`;
+            return (
+              <li key={d.id}>
+                <Link
+                  href={`/docs/${d.id}`}
+                  className={`flex items-center gap-2.5 rounded-md py-1.5 pl-4 pr-2 text-sm hover:bg-wash ${
+                    active ? "bg-ochre-tint font-medium" : ""
+                  }`}
+                >
+                  {d.icon ? (
+                    <span className="w-[15px] shrink-0 text-center text-[13px] leading-none">{d.icon}</span>
+                  ) : (
+                    <FileText size={15} className="shrink-0 opacity-60" />
+                  )}
+                  <span className={`truncate ${d.title ? "" : "text-grey"}`}>{d.title || "Untitled doc"}</span>
+                  {d.private && <Lock size={12} className="ml-auto shrink-0 text-grey" aria-label="Private" />}
                 </Link>
               </li>
             );

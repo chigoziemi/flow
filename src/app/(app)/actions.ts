@@ -93,7 +93,7 @@ export async function setBoardPrivate(id: string, isPrivate: boolean) {
   return {};
 }
 
-/** Puts a trash entry back. Returns the board it belongs to. */
+/** Puts a trash entry back. Returns the board it belongs to (null for a doc). */
 export async function restoreTrash(id: string) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("restore_trash", { p_id: id });
@@ -102,15 +102,24 @@ export async function restoreTrash(id: string) {
   return { boardId: data };
 }
 
+/** Removes storage objects named by purge_trash: board files as "<path>", doc files as "doc-files:<path>". */
+async function removeTrashFiles(storageOf: (bucket: string) => { remove: (paths: string[]) => Promise<unknown> }, paths: string[]) {
+  const docs = paths.filter((p) => p.startsWith("doc-files:")).map((p) => p.slice("doc-files:".length));
+  const boards = paths.filter((p) => !p.startsWith("doc-files:"));
+  for (const [bucket, files] of [["board-files", boards], ["doc-files", docs]] as const) {
+    const storage = storageOf(bucket);
+    for (let i = 0; i < files.length; i += 1000) await storage.remove(files.slice(i, i + 1000));
+  }
+}
+
 /** Deletes a trash entry for good, with its uploaded files. */
 export async function purgeTrash(id: string) {
   const supabase = await createClient();
   const { data: paths, error } = await supabase.rpc("purge_trash", { p_id: id });
   if (error) return { error: explain(error.message) };
   // The rows are gone, so the person's own session may no longer reach the files.
-  const storage = (createAdminClient() ?? supabase).storage.from("board-files");
-  const files = paths ?? [];
-  for (let i = 0; i < files.length; i += 1000) await storage.remove(files.slice(i, i + 1000));
+  const client = createAdminClient() ?? supabase;
+  await removeTrashFiles((bucket) => client.storage.from(bucket), paths ?? []);
   revalidatePath("/", "layout");
   return {};
 }
@@ -177,6 +186,53 @@ export async function deleteDashboard(id: string) {
   const supabase = await createClient();
   const { error } = await supabase.from("dashboards").delete().eq("id", id);
   if (error) return { error: planMessage(error.message) };
+  revalidatePath("/", "layout");
+  redirect("/home");
+}
+
+/** Creates an empty doc at the end of the workspace's list and opens it. */
+export async function createDoc(workspaceId: string) {
+  const supabase = await createClient();
+  const { data: last } = await supabase
+    .from("docs")
+    .select("position")
+    .eq("workspace_id", workspaceId)
+    .order("position", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const { data, error } = await supabase
+    .from("docs")
+    .insert({ workspace_id: workspaceId, position: (last?.position ?? 0) + 1 })
+    .select("id")
+    .single();
+  if (error) return { error: planMessage(error.message) };
+  revalidatePath("/", "layout");
+  redirect(`/docs/${data.id}`);
+}
+
+export async function renameDoc(id: string, title: string, icon?: string | null) {
+  const supabase = await createClient();
+  const patch: { title: string; icon?: string | null } = { title: title.trim().slice(0, 200) };
+  if (icon !== undefined) patch.icon = icon;
+  const { error } = await supabase.from("docs").update(patch).eq("id", id);
+  if (error) return { error: explain(error.message) };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function setDocPrivate(id: string, isPrivate: boolean) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_doc_private", { p_doc: id, p_private: isPrivate });
+  if (error) return { error: explain(error.message) };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Moves a doc to the trash; it can be restored for 30 days. */
+export async function deleteDoc(id: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("trash_doc", { p_doc: id });
+  if (error) return { error: explain(error.message) };
   revalidatePath("/", "layout");
   redirect("/home");
 }

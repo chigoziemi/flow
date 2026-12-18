@@ -39,3 +39,23 @@ export function nextColor(used: string[]) {
   const pool = free.length ? free : LABEL_COLORS.filter((c) => c !== "sand");
   return pool[Math.floor(Math.random() * pool.length)];
 }
+
+/** Light-theme hex values of the label colours, for places that can't use CSS variables (doc cursors). */
+const LABEL_HEX: Record<LabelColor, string> = {
+  sage: "#4f7a5a",
+  ochre: "#a8781f",
+  oxblood: "#9b3b34",
+  slate: "#4a6684",
+  plum: "#6e4a6b",
+  teal: "#2f6b6b",
+  terracotta: "#b0573a",
+  olive: "#6b6d33",
+  rose: "#a5536a",
+  steel: "#5c7887",
+  ink: "#2b2a27",
+  sand: "#8a8273",
+};
+
+export function colorHex(key: string | null | undefined) {
+  return LABEL_HEX[(LABEL_COLORS.includes(key as LabelColor) ? key : "sand") as LabelColor];
+}

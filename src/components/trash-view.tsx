@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, Folder, LayoutGrid, RotateCcw, Rows3, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, FileText, Folder, LayoutGrid, RotateCcw, Rows3, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -11,9 +11,9 @@ import { useRefreshOnReturn } from "@/lib/use-refresh-on-return";
 import { useConfirm } from "./ui/confirm";
 import { useToast } from "./ui/toast";
 
-const KIND_ICON = { item: Rows3, group: Folder, board: LayoutGrid } as const;
+const KIND_ICON = { item: Rows3, group: Folder, board: LayoutGrid, doc: FileText } as const;
 
-/** Deleted items, groups and boards, restorable for 30 days. */
+/** Deleted items, groups, boards and docs, restorable for 30 days. */
 export function TrashView({ entries }: { entries: TrashRow[] }) {
   useRefreshOnReturn();
   const ask = useConfirm();
@@ -31,7 +31,12 @@ export function TrashView({ entries }: { entries: TrashRow[] }) {
         toast(res.error);
         return;
       }
-      toast(`Restored "${e.name}"`, { label: "Open board", run: () => router.push(`/boards/${e.board_id}`) });
+      toast(
+        `Restored "${e.name}"`,
+        e.kind === "doc"
+          ? { label: "Open doc", run: () => router.push(`/docs/${e.doc_id}`) }
+          : { label: "Open board", run: () => router.push(`/boards/${e.board_id}`) },
+      );
       router.refresh();
     });
   }
@@ -40,7 +45,9 @@ export function TrashView({ entries }: { entries: TrashRow[] }) {
     const ok = await ask({
       title: `Delete "${e.name}" for good?`,
       message:
-        e.kind === "board"
+        e.kind === "doc"
+          ? "The doc and its images will be gone. This can't be undone."
+          : e.kind === "board"
           ? "The board, everything on it and its files will be gone. This can't be undone."
           : `${e.item_ids.length} ${e.item_ids.length === 1 ? "item" : "items"} and their files will be gone. This can't be undone.`,
       confirmLabel: "Delete forever",
@@ -59,7 +66,7 @@ export function TrashView({ entries }: { entries: TrashRow[] }) {
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-8">
       <h1 className="font-serif text-4xl">Trash</h1>
       <p className="mt-2 text-grey">
-        Deleted items, groups and boards stay here for 30 days. Restore them, or delete them for good sooner.
+        Deleted items, groups, boards and docs stay here for 30 days. Restore them, or delete them for good sooner.
       </p>
 
       {entries.length === 0 ? (
@@ -73,7 +80,9 @@ export function TrashView({ entries }: { entries: TrashRow[] }) {
           {entries.map((e) => {
             const Icon = KIND_ICON[e.kind];
             const what =
-              e.kind === "board"
+              e.kind === "doc"
+                ? "Doc"
+                : e.kind === "board"
                 ? "Board"
                 : e.kind === "group"
                   ? `Group on ${e.boardName}`

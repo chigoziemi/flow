@@ -722,11 +722,32 @@ export type Database = {
         }
         Relationships: []
       }
+      docs: {
+        // state, deleted_at and deleted_by aren't readable; content goes through load_doc.
+        Row: {
+          content_text: string
+          created_at: string
+          created_by: string | null
+          icon: string | null
+          id: string
+          position: number
+          private: boolean
+          title: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: { workspace_id: string; title?: string; icon?: string | null; position?: number; private?: boolean }
+        Update: { title?: string; icon?: string | null; position?: number }
+        Relationships: [
+          { foreignKeyName: "docs_workspace_id_fkey"; columns: ["workspace_id"]; isOneToOne: false; referencedRelation: "workspaces"; referencedColumns: ["id"] },
+        ]
+      }
       trash: {
         Row: {
-          board_id: string
+          board_id: string | null
           deleted_at: string
           deleted_by: string | null
+          doc_id: string | null
           group_id: string | null
           id: string
           item_ids: string[]
@@ -735,9 +756,10 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
-          board_id: string
+          board_id?: string | null
           deleted_at?: string
           deleted_by?: string | null
+          doc_id?: string | null
           group_id?: string | null
           id?: string
           item_ids?: string[]
@@ -746,7 +768,8 @@ export type Database = {
           workspace_id: string
         }
         Update: {
-          board_id?: string
+          board_id?: string | null
+          doc_id?: string | null
           deleted_at?: string
           deleted_by?: string | null
           group_id?: string | null
@@ -758,6 +781,7 @@ export type Database = {
         }
         Relationships: [
           { foreignKeyName: "trash_board_id_fkey"; columns: ["board_id"]; isOneToOne: false; referencedRelation: "boards"; referencedColumns: ["id"] },
+          { foreignKeyName: "trash_doc_id_fkey"; columns: ["doc_id"]; isOneToOne: false; referencedRelation: "docs"; referencedColumns: ["id"] },
           { foreignKeyName: "trash_group_id_fkey"; columns: ["group_id"]; isOneToOne: false; referencedRelation: "groups"; referencedColumns: ["id"] },
           { foreignKeyName: "trash_workspace_id_fkey"; columns: ["workspace_id"]; isOneToOne: false; referencedRelation: "workspaces"; referencedColumns: ["id"] },
         ]
@@ -930,7 +954,12 @@ export type Database = {
       }
       purge_expired_trash: { Args: Record<PropertyKey, never>; Returns: string[] }
       purge_trash: { Args: { p_id: string }; Returns: string[] }
-      restore_trash: { Args: { p_id: string }; Returns: string }
+      restore_trash: { Args: { p_id: string }; Returns: string | null }
+      load_doc: { Args: { p_doc: string }; Returns: Json }
+      push_doc_update: { Args: { p_doc: string; p_data: string }; Returns: number }
+      compact_doc: { Args: { p_doc: string; p_state: string; p_ids: number[]; p_text: string }; Returns: undefined }
+      set_doc_private: { Args: { p_doc: string; p_private: boolean }; Returns: undefined }
+      trash_doc: { Args: { p_doc: string }; Returns: string }
       set_board_access: { Args: { p_board: string; p_can_edit: boolean; p_user: string }; Returns: undefined }
       set_board_archived: { Args: { p_archived: boolean; p_board: string }; Returns: undefined }
       set_board_private: { Args: { p_board: string; p_private: boolean }; Returns: undefined }
