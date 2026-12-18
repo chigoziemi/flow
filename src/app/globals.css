@@ -301,3 +301,12 @@ html {
     padding-inline: 20px;
   }
 }
+
+/* Touch screens: small icon buttons get a finger-sized hit area (40px, near Apple's 44pt and
+   Android's 48dp), without changing how they look with a mouse. */
+@media (pointer: coarse) {
+  .tap {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

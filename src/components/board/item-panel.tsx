@@ -195,7 +195,7 @@ export function ItemPanel({
                 inputClassName="w-full font-serif text-2xl leading-snug"
               />
             </div>
-            <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-grey hover:bg-wash">
+            <button type="button" onClick={onClose} aria-label="Close" className="tap flex items-center justify-center rounded-md p-1.5 text-grey hover:bg-wash">
               <X size={20} />
             </button>
           </div>

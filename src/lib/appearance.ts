@@ -50,14 +50,17 @@ export function applyAppearance(a: Appearance) {
 }
 
 /** The top bar's colour: black in light mode, cream in dark mode. */
-const BAR = { light: "#000000", dark: "#f3efe6" };
+export const BAR = { light: "#000000", dark: "#f3efe6" };
 
-/** Keeps the phone's status bar and browser chrome the same colour as the top bar. */
+/**
+ * Keeps the phone's status bar and browser chrome the same colour as the top bar. The root
+ * layout renders one theme-color tag per colour scheme; for Light or Dark both get that colour.
+ */
 function setThemeColor(theme: Theme) {
-  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
-    const forMedia = m.media.includes("dark") ? BAR.dark : BAR.light;
-    m.content = theme === "system" ? forMedia : BAR[theme];
-  });
+  const light = document.getElementById("flow-tc-light") as HTMLMetaElement | null;
+  const dark = document.getElementById("flow-tc-dark") as HTMLMetaElement | null;
+  if (light) light.content = theme === "system" ? BAR.light : BAR[theme];
+  if (dark) dark.content = theme === "system" ? BAR.dark : BAR[theme];
 }
 
 export function storedAppearance(): Appearance {
@@ -69,4 +72,4 @@ export function storedAppearance(): Appearance {
 }
 
 /** Runs in <head> before anything paints. Keep it tiny and dependency-free. */
-export const APPEARANCE_SCRIPT = `try{var a=JSON.parse(localStorage.getItem("${APPEARANCE_KEY}")||"null");var r=document.documentElement;if(a&&(a.theme==="light"||a.theme==="dark")){r.setAttribute("data-theme",a.theme);var c=a.theme==="dark"?"${BAR.dark}":"${BAR.light}";var m=function(){document.querySelectorAll('meta[name="theme-color"]').forEach(function(e){e.content=c})};m();document.addEventListener("DOMContentLoaded",m)}if(a&&/^(forest|slate|plum|teal|terracotta)$/.test(a.accent))r.setAttribute("data-accent",a.accent)}catch(e){}`;
+export const APPEARANCE_SCRIPT = `try{var a=JSON.parse(localStorage.getItem("${APPEARANCE_KEY}")||"null");var r=document.documentElement;if(a&&(a.theme==="light"||a.theme==="dark")){r.setAttribute("data-theme",a.theme);var c=a.theme==="dark"?"${BAR.dark}":"${BAR.light}";var m=function(){["flow-tc-light","flow-tc-dark"].forEach(function(i){var e=document.getElementById(i);if(e)e.content=c})};m();document.addEventListener("DOMContentLoaded",m)}if(a&&/^(forest|slate|plum|teal|terracotta)$/.test(a.accent))r.setAttribute("data-accent",a.accent)}catch(e){}`;

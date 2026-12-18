@@ -55,7 +55,7 @@ export function TopBar({
           type="button"
           onClick={() => nav.setOpen(true)}
           aria-label="Open navigation"
-          className="rounded-md p-1.5 hover:bg-current/10 md:hidden"
+          className="tap flex items-center justify-center rounded-md p-1.5 hover:bg-current/10 md:hidden"
         >
           <Menu size={20} />
         </button>
@@ -69,7 +69,7 @@ export function TopBar({
         onClick={() => setSearching(true)}
         aria-label="Search"
         aria-keyshortcuts="Control+K Meta+K"
-        className="ml-auto flex h-8 items-center gap-2 rounded-md px-2 text-sm opacity-80 hover:bg-current/10 hover:opacity-100 sm:ml-0 sm:w-72 sm:border sm:border-current/20 sm:px-3"
+        className="tap ml-auto flex h-8 items-center justify-center gap-2 rounded-md px-2 text-sm opacity-80 hover:bg-current/10 hover:opacity-100 sm:ml-0 sm:w-72 sm:border sm:border-current/20 sm:px-3"
       >
         <Search size={16} />
         <span className="hidden flex-1 text-left sm:block">Search</span>
@@ -83,7 +83,7 @@ export function TopBar({
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-label="Account menu"
-          className="rounded-full"
+          className="tap flex items-center justify-center rounded-full"
         >
           <Avatar member={profile} size={30} />
         </button>

@@ -214,7 +214,7 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
               aria-label="Doc options"
-              className="rounded-md p-1.5 text-grey hover:bg-wash"
+              className="tap flex items-center justify-center rounded-md p-1.5 text-grey hover:bg-wash"
             >
               <MoreHorizontal size={18} />
             </button>

@@ -599,7 +599,7 @@ function BoardHeader({
             type="button"
             onClick={onAutomate}
             aria-label="Automate"
-            className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm hover:bg-wash sm:px-3"
+            className="tap flex items-center justify-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm hover:bg-wash sm:px-3"
           >
             <Zap size={15} /> <span className="hidden sm:inline">Automate</span>
           </button>
@@ -608,7 +608,7 @@ function BoardHeader({
           type="button"
           onClick={() => setMembers(true)}
           aria-label={canInvite ? "Invite" : "People"}
-          className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm hover:bg-wash sm:px-3"
+          className="tap flex items-center justify-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm hover:bg-wash sm:px-3"
         >
           <UserPlus size={15} /> <span className="hidden sm:inline">{canInvite ? "Invite" : "People"}</span>
         </button>
@@ -643,7 +643,7 @@ function BoardHeader({
           type="button"
           onClick={() => setMenu((m) => !m)}
           aria-label="Board options"
-          className="rounded-md p-1 text-grey hover:bg-wash"
+          className="tap flex items-center justify-center rounded-md p-1 text-grey hover:bg-wash"
         >
           <MoreHorizontal size={18} />
         </button>
@@ -764,7 +764,7 @@ function BoardHeader({
             type="button"
             onClick={() => onView(v.id)}
             aria-current={view === v.id ? "page" : undefined}
-            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pb-2 ${
+            className={`tap flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pb-2 ${
               view === v.id ? "border-ink font-medium" : "border-transparent text-grey hover:text-ink"
             }`}
           >

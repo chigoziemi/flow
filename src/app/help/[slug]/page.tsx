@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { headings, Markdown } from "@/components/help/markdown";
 import { ARTICLES, getArticle } from "@/content/help";
@@ -15,8 +16,21 @@ export async function generateMetadata({ params }: PageProps<"/help/[slug]">): P
   return article ? { title: article.title, description: article.summary } : {};
 }
 
-export default async function HelpArticlePage({ params }: PageProps<"/help/[slug]">) {
-  const article = getArticle((await params).slug);
+// params are read inside Suspense: every guide is prerendered at build time, and when a page is
+// regenerated later (after revalidatePath) Next.js treats params as request data, which must
+// not be read outside a Suspense boundary or the page fails with a 500.
+export default function HelpArticlePage({ params }: PageProps<"/help/[slug]">) {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-5xl px-5 pt-8 sm:px-8" aria-busy="true" />}>
+      {params.then(({ slug }) => (
+        <Article slug={slug} />
+      ))}
+    </Suspense>
+  );
+}
+
+function Article({ slug }: { slug: string }) {
+  const article = getArticle(slug);
   if (!article) notFound();
 
   const category = CATEGORIES.find((c) => c.id === article.category)!;

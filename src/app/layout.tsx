@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import { PwaProvider } from "@/components/pwa";
-import { APPEARANCE_SCRIPT } from "@/lib/appearance";
+import { APPEARANCE_SCRIPT, BAR } from "@/lib/appearance";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -37,12 +37,6 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   // On Android the keyboard shrinks the page instead of covering the bottom of it.
   interactiveWidget: "resizes-content",
-  // The browser and status bar match the top bar (it inverts in dark mode). The appearance
-  // script overrides this when someone picks Light or Dark instead of Auto.
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#000000" },
-    { media: "(prefers-color-scheme: dark)", color: "#f3efe6" },
-  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

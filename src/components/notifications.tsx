@@ -90,7 +90,7 @@ export function NotificationBell({ userId }: { userId: string }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-        className="relative rounded-md p-1.5 hover:bg-white/10"
+        className="tap relative flex items-center justify-center rounded-md p-1.5 hover:bg-white/10"
       >
         <Bell size={19} />
         {unread > 0 && (
