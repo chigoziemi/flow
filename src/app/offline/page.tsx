@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "You're offline" };
 /** Shown by the service worker when a page can't load without a connection. */
 export default function Offline() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-cream px-6 text-center text-ink">
+    <div className="flex min-h-dvh px-safe pb-safe flex-col items-center justify-center bg-cream px-6 text-center text-ink">
       <Logo />
       <WifiOff size={28} className="mt-10 text-grey" aria-hidden="true" />
       <h1 className="mt-4 font-serif text-3xl">You&apos;re offline</h1>

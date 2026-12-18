@@ -181,7 +181,7 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
   const others = dedupe(peers).filter((p) => p.userId !== me.id);
 
   return (
-    <div className="min-h-full bg-paper">
+    <div className="paper-light scroll-quiet h-full overflow-y-auto bg-paper">
       <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-paper/95 px-4 py-2 backdrop-blur sm:px-8">
         <p className="min-w-0 flex-1 truncate text-sm text-grey">
           {workspaceName} <span className="text-soft">/</span> {title || "Untitled doc"}
@@ -232,8 +232,8 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
         )}
       </div>
 
-      <div className="mx-auto max-w-4xl pb-32 pt-10">
-        <div className="px-[54px]">
+      <div className="mx-auto max-w-4xl pb-32 pt-6 sm:pt-10">
+        <div className="flow-doc-gutter">
           {editable ? (
             <>
               <button
@@ -415,7 +415,7 @@ function EditorSkeleton() {
 
 export function DocSkeleton() {
   return (
-    <div className="min-h-full animate-pulse bg-paper">
+    <div className="paper-light h-full animate-pulse bg-paper">
       <div className="border-b border-line px-8 py-3">
         <div className="h-3 w-48 rounded bg-line" />
       </div>

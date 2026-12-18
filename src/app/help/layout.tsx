@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 /** Public Help centre: readable signed in or out, so it can be linked from anywhere. */
 export default function HelpLayout({ children }: LayoutProps<"/help">) {
   return (
-    <div className="flex min-h-screen flex-col bg-cream text-ink">
+    <div className="flex min-h-dvh px-safe pb-safe flex-col bg-cream text-ink">
       <header className="border-b border-line bg-paper">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-4 sm:px-8">
           <Link href="/help" className="flex items-center gap-2 no-underline" aria-label="Flow Help centre">

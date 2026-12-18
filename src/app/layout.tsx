@@ -30,7 +30,20 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Flow", statusBarStyle: "black" },
 };
 
-export const viewport: Viewport = { themeColor: "#000000" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Draw under the notch, Dynamic Island and home bar; the shell pads itself with the safe-area insets.
+  viewportFit: "cover",
+  // On Android the keyboard shrinks the page instead of covering the bottom of it.
+  interactiveWidget: "resizes-content",
+  // The browser and status bar match the top bar (it inverts in dark mode). The appearance
+  // script overrides this when someone picks Light or Dark instead of Auto.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#000000" },
+    { media: "(prefers-color-scheme: dark)", color: "#f3efe6" },
+  ],
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

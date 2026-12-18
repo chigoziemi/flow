@@ -160,7 +160,7 @@ export function SearchDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/30 px-4 pt-[12vh]" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/30 px-4 pt-3 sm:pt-[12vh] overflow-y-auto" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -189,7 +189,7 @@ export function SearchDialog({
           <kbd className="hidden rounded border border-line px-1.5 py-0.5 font-mono text-[11px] text-grey sm:block">Esc</kbd>
         </div>
 
-        <div id={listId} role="listbox" aria-label="Results" className="scroll-quiet max-h-[60vh] overflow-y-auto p-2">
+        <div id={listId} role="listbox" aria-label="Results" className="scroll-quiet max-h-[60dvh] overflow-y-auto p-2">
           {!q && <p className="px-3 py-6 text-center text-sm text-grey">Type to search across every board you can see.</p>}
           {q && results.length === 0 && (
             <p className="px-3 py-6 text-center text-sm text-grey">

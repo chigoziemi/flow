@@ -103,6 +103,34 @@
 :root[data-accent="teal"][data-theme="dark"] { --ochre: #7cc6c2; --ochre-tint: #1c3332; --select-tint: #213b3a; --link: #8fd0cc; }
 :root[data-accent="terracotta"][data-theme="dark"] { --ochre: #e0957a; --ochre-tint: #3a2620; --select-tint: #42291f; --link: #e8a58b; }
 
+/* Docs are always written on a light page, even in dark mode: a white sheet is easier to
+   write on. The app around it (top bar, sidebar) stays dark. */
+.paper-light {
+  color-scheme: light;
+  --cream: #f3efe6;
+  --paper: #fbf9f4;
+  --black: #000000;
+  --ink: #1a1917;
+  --grey: #6f6c66;
+  --soft: #a8a49b;
+  --line: #ddd8cc;
+  --wash: #ece7db;
+  --oxblood: #7a2e2a;
+  --ochre: #b8862b;
+  --oxblood-tint: #f3e4e2;
+  --ochre-tint: #f6ecd6;
+  --select-tint: #efe6d2;
+  --link: #2f5a4b;
+  --label-ink: #2b2a27;
+  --label-sand: #c9c3b6;
+  color: var(--ink);
+}
+:root[data-accent="forest"] .paper-light { --ochre: #3f7a52; --ochre-tint: #e3efe5; --select-tint: #d9e8dc; --link: #2f5a4b; }
+:root[data-accent="slate"] .paper-light { --ochre: #3d6a9a; --ochre-tint: #e2eaf4; --select-tint: #d8e3f0; --link: #2d5f93; }
+:root[data-accent="plum"] .paper-light { --ochre: #7d4b78; --ochre-tint: #f0e4ef; --select-tint: #e9dbe7; --link: #6e3f69; }
+:root[data-accent="teal"] .paper-light { --ochre: #2f7a78; --ochre-tint: #dfefee; --select-tint: #d3e8e7; --link: #24615f; }
+:root[data-accent="terracotta"] .paper-light { --ochre: #b0573a; --ochre-tint: #f6e4dc; --select-tint: #f0d9cf; --link: #8f4329; }
+
 @theme inline {
   --font-sans: var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
   --font-serif: var(--font-newsreader), Georgia, serif;
@@ -200,4 +228,76 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 .flow-doc .flow-embed a.text-link:hover {
   text-decoration: underline;
+}
+
+/* ── Phones, tablets and the installed app ─────────────────────────────────────────────
+   The viewport uses viewport-fit=cover, so the page reaches under the notch, Dynamic Island,
+   rounded corners and home bar. These helpers pad the parts that sit at those edges. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@utility pl-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+@utility pr-safe {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+@utility px-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+/* The top bar: 3rem tall plus whatever the status bar takes. */
+@utility h-topbar {
+  height: calc(3rem + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+/* Floating bars and toasts: 1.5rem above the home bar. */
+@utility bottom-float {
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+html {
+  /* Don't let phones enlarge text on their own when turned sideways. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (pointer: coarse) {
+  /* iPhones zoom the page into any text box under 16px and leave it zoomed in. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+  /* No grey flash on tap; buttons show their own pressed state. */
+  a,
+  button,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* In the installed app, stop the whole page rubber-banding or pulling to refresh; the
+   scroll areas inside it still scroll normally. */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+}
+
+/* Doc margins: room for the block handles on wider screens, and on phones the text gets
+   the width instead (block handles there need a mouse anyway; "/" still adds blocks). */
+.flow-doc-gutter,
+.flow-doc .bn-editor {
+  padding-inline: 54px;
+}
+@media (max-width: 639px) {
+  .flow-doc-gutter,
+  .flow-doc .bn-editor {
+    padding-inline: 20px;
+  }
 }

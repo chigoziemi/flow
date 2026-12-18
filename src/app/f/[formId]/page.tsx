@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 /** A board's public form. No account needed: answers are added by the submit_form RPC. */
 export default function FormPage({ params }: PageProps<"/f/[formId]">) {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-dvh px-safe pb-safe bg-cream">
       <div className="mx-auto max-w-2xl px-5 py-10 sm:py-16">
         <Suspense fallback={<div className="h-96 animate-pulse rounded-lg border border-line bg-paper" />}>
           <FormLoader params={params} />

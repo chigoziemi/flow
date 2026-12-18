@@ -57,7 +57,7 @@ const FEATURES = [
 
 export default function Landing() {
   return (
-    <div className="min-h-screen bg-cream text-ink">
+    <div className="min-h-dvh px-safe pb-safe bg-cream text-ink">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/" className="no-underline" aria-label="Flow home">
           <Logo />

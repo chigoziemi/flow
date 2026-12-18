@@ -173,7 +173,7 @@ export function ItemPanel({
       <aside
         role="dialog"
         aria-label={`${item.name} updates`}
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[560px] flex-col border-l border-line bg-cream shadow-[-12px_0_40px_rgba(0,0,0,0.15)]"
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[560px] flex-col pb-safe pt-safe pr-safe border-l border-line bg-cream shadow-[-12px_0_40px_rgba(0,0,0,0.15)]"
       >
         <header className="border-b border-line bg-paper px-6 pb-0 pt-4" style={{ boxShadow: `inset 0 4px 0 ${colorVar(groupColor)}` }}>
           {parent && (

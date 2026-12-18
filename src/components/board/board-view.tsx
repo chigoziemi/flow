@@ -392,7 +392,7 @@ export function BoardView({ initial }: { initial: BoardData }) {
         </div>
       )}
       {view === "table" && (
-        <div className="scroll-quiet min-h-0 flex-1 overflow-auto px-4 pb-28 pt-4 [--lead:240px] md:px-8 md:pt-6 md:[--lead:280px] xl:[--lead:380px]">
+        <div className="scroll-quiet min-h-0 flex-1 overflow-auto px-4 pb-28 pt-4 [--lead:clamp(170px,46vw,240px)] md:px-8 md:pt-6 md:[--lead:280px] xl:[--lead:380px]">
           <DndContext
             id={`board-${board.id}`} // fixed id: the generated one differs between server and client
             sensors={sensors}
@@ -882,7 +882,7 @@ function SelectionBar({
   const anchor = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-stretch overflow-hidden rounded-lg border border-line bg-paper shadow-[0_12px_40px_rgba(0,0,0,0.18)]">
+    <div className="fixed bottom-float left-1/2 z-40 flex -translate-x-1/2 items-stretch overflow-hidden rounded-lg border border-line bg-paper shadow-[0_12px_40px_rgba(0,0,0,0.18)]">
       <div className="flex items-center gap-3 bg-black px-4 text-cream">
         <span className="font-serif text-2xl">{count}</span>
       </div>

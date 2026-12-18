@@ -4,7 +4,7 @@ import { Logo } from "@/components/logo";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+    <div className="grid min-h-dvh px-safe pb-safe lg:grid-cols-[1.1fr_1fr]">
       <aside className="hidden flex-col justify-between bg-nav-bg p-12 text-nav-fg lg:flex">
         <Link href="/" className="self-start rounded no-underline" aria-label="Flow home">
           <Logo />

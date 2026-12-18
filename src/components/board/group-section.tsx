@@ -466,7 +466,7 @@ function AddColumnButton({ api }: { api: BoardApi }) {
       >
         <Plus size={16} />
       </button>
-      <Popover anchorRef={anchor} open={open} onClose={() => setOpen(false)} align="end" className="max-h-[min(32rem,calc(100vh-8rem))] w-72 overflow-y-auto p-1.5">
+      <Popover anchorRef={anchor} open={open} onClose={() => setOpen(false)} align="end" className="max-h-[min(32rem,calc(100dvh-8rem))] w-72 overflow-y-auto p-1.5">
         <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium uppercase tracking-wide text-grey">Add column</p>
         {COLUMN_TYPES.map((t) => (
           <button

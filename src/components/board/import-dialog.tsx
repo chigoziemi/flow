@@ -163,13 +163,13 @@ export function ImportDialog({ api, members, onClose }: { api: BoardApi; members
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-[6vh]" onClick={() => !busy && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-3 sm:pt-[6vh] overflow-y-auto" onClick={() => !busy && onClose()}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[86vh] w-full max-w-2xl flex-col rounded-xl border border-line bg-paper shadow-[0_24px_60px_rgba(0,0,0,0.25)]"
+        className="flex max-h-[86dvh] w-full max-w-2xl flex-col rounded-xl border border-line bg-paper shadow-[0_24px_60px_rgba(0,0,0,0.25)]"
       >
         <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
           <div>

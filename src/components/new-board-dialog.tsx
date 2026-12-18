@@ -40,7 +40,7 @@ export function NewBoardDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/30 px-4 py-[8vh]" onClick={() => !pending && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/30 px-4 py-3 sm:py-[8vh]" onClick={() => !pending && onClose()}>
       <form
         role="dialog"
         aria-modal="true"

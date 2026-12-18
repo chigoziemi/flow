@@ -16,12 +16,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <ConfirmProvider>
       <MobileNavProvider>
       <ShortcutsProvider>
-      <div className="flex h-screen flex-col">
+      {/* dvh: the height actually visible, so phone toolbars never cover the bottom. */}
+      <div className="flex h-dvh flex-col pb-safe">
         <Suspense fallback={<TopBarFrame />}>
           <TopBarLoader />
         </Suspense>
         <OfflineBanner />
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 px-safe">
           <Suspense fallback={<div className="hidden w-64 shrink-0 border-r border-line bg-paper md:block" />}>
             <SidebarLoader />
           </Suspense>
@@ -37,7 +38,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 function TopBarFrame() {
   return (
-    <header className="flex h-12 shrink-0 items-center bg-nav-bg px-4 text-nav-fg">
+    <header className="flex h-topbar shrink-0 items-center bg-nav-bg px-4 text-nav-fg">
       <Logo />
     </header>
   );

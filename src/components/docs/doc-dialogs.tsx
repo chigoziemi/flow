@@ -24,7 +24,7 @@ function Shell({
   }, [onClose, busy]);
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/30 px-4 pt-[12vh]"
+      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/30 px-4 pt-3 sm:pt-[12vh] overflow-y-auto"
       onMouseDown={() => !busy && onClose()}
     >
       <div
@@ -107,7 +107,7 @@ export function ItemPickerDialog({
           className="h-11 w-full bg-transparent outline-none placeholder:text-soft"
         />
       </div>
-      <ul className="scroll-quiet max-h-[50vh] overflow-y-auto p-2" role="listbox" aria-label="Items">
+      <ul className="scroll-quiet max-h-[50dvh] overflow-y-auto p-2" role="listbox" aria-label="Items">
         {boards.length === 0 && <li className="px-3 py-6 text-center text-sm text-grey">This workspace has no boards yet.</li>}
         {results && list.length === 0 && boards.length > 0 && (
           <li className="px-3 py-6 text-center text-sm text-grey">No items match.</li>

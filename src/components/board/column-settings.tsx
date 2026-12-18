@@ -37,7 +37,7 @@ export function ColumnSettingsDialog({
     column.type === "formula" ? "Formula" : column.type === "connect" ? "Connect boards" : "Mirror";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-[10vh]" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-3 sm:pt-[10vh] overflow-y-auto" onClick={onCancel}>
       <div
         role="dialog"
         aria-modal="true"

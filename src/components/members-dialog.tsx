@@ -181,7 +181,7 @@ export function MembersDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-[10vh]" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-3 sm:pt-[10vh] overflow-y-auto" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -280,7 +280,7 @@ export function MembersDialog({
           </form>
         )}
 
-        <div className="scroll-quiet max-h-[40vh] overflow-y-auto px-3 py-3">
+        <div className="scroll-quiet max-h-[40dvh] overflow-y-auto px-3 py-3">
           <p className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-grey">
             {rows ? `${rows.length} ${rows.length === 1 ? "person" : "people"}` : "People"}
           </p>

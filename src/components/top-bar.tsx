@@ -45,7 +45,11 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-3 bg-nav-bg px-3 text-nav-fg sm:px-4">
+    <header
+      className="flex h-topbar shrink-0 items-center justify-between gap-3 bg-nav-bg text-nav-fg"
+      // Clear of a sideways phone's notch, with the usual gap otherwise.
+      style={{ paddingLeft: "max(0.75rem, env(safe-area-inset-left))", paddingRight: "max(0.75rem, env(safe-area-inset-right))" }}
+    >
       <div className="flex items-center gap-1">
         <button
           type="button"

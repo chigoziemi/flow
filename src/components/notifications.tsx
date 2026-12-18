@@ -124,7 +124,7 @@ export function NotificationBell({ userId }: { userId: string }) {
             </button>
           ))}
         </div>
-        <ul className="scroll-quiet max-h-[60vh] overflow-y-auto p-2">
+        <ul className="scroll-quiet max-h-[60dvh] overflow-y-auto p-2">
           {shown.length === 0 && (
             <li className="px-3 py-10 text-center text-sm text-grey">
               {filter === "unread" ? "You're all caught up." : "Nothing yet. Mentions, assignments, invites and automation alerts show up here."}

@@ -84,7 +84,7 @@ function MobileDrawer({ workspaces, shared, meId, onClose }: NavProps & { onClos
         role="dialog"
         aria-modal="true"
         aria-label="Navigation"
-        className="scroll-quiet absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-paper shadow-[12px_0_40px_rgba(0,0,0,0.2)]"
+        className="scroll-quiet absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-paper pb-safe pl-safe pt-safe shadow-[12px_0_40px_rgba(0,0,0,0.2)]"
         // Following any link closes the drawer.
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("a")) onClose();
