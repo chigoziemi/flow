@@ -96,7 +96,7 @@ export type Dependency = Row<"item_dependencies">;
 
 export type ItemUpdate = Row<"item_updates"> & { author: Member | null };
 
-export type NotificationKind = "mention" | "assigned" | "invited" | "automation" | "reminder" | "doc_mention";
+export type NotificationKind = "mention" | "assigned" | "invited" | "automation" | "reminder" | "doc_mention" | "doc_comment";
 
 // ---------------- Time and planning ----------------
 

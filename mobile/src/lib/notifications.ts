@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 
-export type NotificationKind = "mention" | "assigned" | "invited" | "automation" | "reminder" | "doc_mention";
+export type NotificationKind = "mention" | "assigned" | "invited" | "automation" | "reminder" | "doc_mention" | "doc_comment";
 
 export type FlowNotification = {
   id: string;
@@ -53,6 +53,8 @@ export function describe(n: FlowNotification): { lead: string; rest: string } {
       return { lead: who, rest: ` assigned you to ${item}` };
     case "doc_mention":
       return { lead: who, rest: ` mentioned you in “${n.message || "a doc"}”` };
+    case "doc_comment":
+      return { lead: who, rest: ` commented in a doc: “${n.message || "…"}”` };
     case "invited":
       if (n.board_id) return { lead: who, rest: ` added you to ${n.board?.name ? `the “${n.board.name}” board` : "a board"}` };
       return { lead: who, rest: ` added you to ${n.workspace?.name ? `“${n.workspace.name}”` : "a workspace"}` };

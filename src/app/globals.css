@@ -310,3 +310,12 @@ html {
     min-height: 40px;
   }
 }
+
+/* Doc comments: commented text is tinted with the accent colour, darker when its thread is open. */
+.paper-light {
+  --bn-thread-mark-background: color-mix(in srgb, var(--ochre) 22%, transparent);
+  --bn-thread-mark-selected-background: color-mix(in srgb, var(--ochre) 42%, transparent);
+}
+.flow-comments .bn-thread {
+  border-color: var(--line);
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, AtSign, Bell, CheckCheck, UserPlus, UserRoundCheck, Zap } from "lucide-react";
+import { AlarmClock, AtSign, Bell, CheckCheck, MessageSquare, UserPlus, UserRoundCheck, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
@@ -167,12 +167,15 @@ export function NotificationBell({ userId }: { userId: string }) {
                       </>
                     )}
                   </span>
+                  {n.kind === "doc_comment" && n.message && (
+                    <span className="mt-1 line-clamp-2 block text-sm text-grey">“{n.message}”</span>
+                  )}
                   {n.kind === "mention" && n.update && (
                     <span className="mt-1 line-clamp-2 block text-sm text-grey">“{plain(n.update.body)}”</span>
                   )}
                   <span className="mt-1 block text-xs text-grey">
                     {timeAgo(n.created_at)}
-                    {n.board ? ` · ${n.board.name}` : n.kind === "doc_mention" && n.workspace ? ` · ${n.workspace.name}` : ""}
+                    {n.board ? ` · ${n.board.name}` : (n.kind === "doc_mention" || n.kind === "doc_comment") && n.workspace ? ` · ${n.workspace.name}` : ""}
                   </span>
                 </span>
                 {!n.read_at && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-oxblood" aria-label="Unread" />}
@@ -194,6 +197,8 @@ function describe(n: Notification) {
       return <>assigned you to {item}</>;
     case "doc_mention":
       return <>mentioned you in “{n.doc?.title || n.message || "a doc"}”</>;
+    case "doc_comment":
+      return <>commented in “{n.doc?.title || "a doc"}”</>;
     case "invited":
       if (n.board_id) return <>added you to {n.board?.name ? `the “${n.board.name}” board` : "a board"}</>;
       return <>added you to {n.workspace?.name ? `“${n.workspace.name}”` : "a workspace"}</>;
@@ -204,8 +209,8 @@ function describe(n: Notification) {
 
 function KindIcon({ kind }: { kind: NotificationKind }) {
   const Icon =
-    kind === "mention" || kind === "doc_mention" ? AtSign : kind === "assigned" ? UserRoundCheck : kind === "automation" ? Zap : kind === "reminder" ? AlarmClock : UserPlus;
+    kind === "mention" || kind === "doc_mention" ? AtSign : kind === "doc_comment" ? MessageSquare : kind === "assigned" ? UserRoundCheck : kind === "automation" ? Zap : kind === "reminder" ? AlarmClock : UserPlus;
   const color =
-    kind === "mention" || kind === "doc_mention" ? "oxblood" : kind === "assigned" ? "ochre" : kind === "automation" ? "plum" : kind === "reminder" ? "sage" : "slate";
+    kind === "mention" || kind === "doc_mention" ? "oxblood" : kind === "doc_comment" ? "teal" : kind === "assigned" ? "ochre" : kind === "automation" ? "plum" : kind === "reminder" ? "sage" : "slate";
   return <Icon size={14} className="rounded-full p-0.5 text-white" style={{ background: colorVar(color) }} />;
 }

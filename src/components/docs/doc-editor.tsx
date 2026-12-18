@@ -12,6 +12,7 @@ import {
   getFormattingToolbarItems,
   SuggestionMenuController,
   ThreadsSidebar,
+  useThreads,
   useBlockNoteEditor,
   useComponentsContext,
   useCreateBlockNote,

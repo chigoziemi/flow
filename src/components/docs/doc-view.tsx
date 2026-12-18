@@ -190,7 +190,7 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
   const others = dedupe(peers).filter((p) => p.userId !== me.id);
 
   return (
-    <div className="paper-light scroll-quiet h-full overflow-y-auto bg-paper">
+    <div className={`paper-light scroll-quiet h-full overflow-y-auto bg-paper ${showComments ? "sm:pr-96" : ""}`}>
       <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-paper/95 px-4 py-2 backdrop-blur sm:px-8">
         <p className="min-w-0 flex-1 truncate text-sm text-grey">
           {workspaceName} <span className="text-soft">/</span> {title || "Untitled doc"}
