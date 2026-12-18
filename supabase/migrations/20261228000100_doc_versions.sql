@@ -1,7 +1,8 @@
 -- ============ Docs: version history ============
 -- Every merge (compact_doc) keeps a snapshot of the doc. One editing session is one version:
 -- the newest version keeps being updated while people write, and a new one starts after
--- 10 quiet minutes, after an hour, or after someone names or restores a version.
+-- 10 quiet minutes, after an hour, when someone else picks the doc up after 2 quiet minutes,
+-- or after someone names or restores a version.
 -- Named versions are kept for good; unnamed ones, the newest 200 per doc.
 
 create table public.doc_versions (
@@ -60,9 +61,12 @@ begin
   -- Nothing new was written: no version to keep.
   if coalesce(array_length(p_ids, 1), 0) = 0 then return; end if;
   select * into v_last from public.doc_versions where doc_id = p_doc order by id desc limit 1;
+  -- Keep adding to the newest version while people are still at it; someone new picking
+  -- the doc up after a 2-minute pause starts a version of their own.
   if found and not v_last.closed and v_last.name is null
      and v_last.saved_at > now() - interval '10 minutes'
-     and v_last.started_at > now() - interval '1 hour' then
+     and v_last.started_at > now() - interval '1 hour'
+     and (v_editors <@ v_last.editors or v_last.saved_at > now() - interval '2 minutes') then
     update public.doc_versions
     set state = v_state,
         editors = array(select distinct e from unnest(v_last.editors || v_editors) e),

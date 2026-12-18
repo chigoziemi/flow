@@ -48,8 +48,10 @@ export function docVersionStorage(opts: {
   editable: boolean;
   /** The live editor, for its schema; set once it exists. */
   getEditor: () => AnyEditor | null;
+  /** After a restore: back to the live doc. */
+  onRestored: () => void;
 }): VersionStorage<Uint8Array> {
-  const { sync, editable, getEditor } = opts;
+  const { sync, editable, getEditor, onRestored } = opts;
   const supabase = createClient();
 
   const storage: VersionStorage<Uint8Array> = {
@@ -119,6 +121,8 @@ export function docVersionStorage(opts: {
     });
     // The doc is restored either way; only its entry in the history is missing.
     if (saved.error) console.warn("Couldn't record the restore", saved.error);
+    // Once the sidebar has left the preview.
+    setTimeout(onRestored, 0);
     return { ok: true, value: undefined };
   };
 

@@ -7,6 +7,12 @@ import type { WhatsNewEntry } from "@/lib/help";
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     date: "2026-12-18",
+    title: "Version history for docs",
+    body: `Choose the **clock** at the top of a doc to see its earlier versions and who wrote in each. Look at any version, name the important ones, and restore one with a tap. Everyone sees the restore at once, and nothing is lost: the version you replaced stays in the history.`,
+    article: "docs",
+  },
+  {
+    date: "2026-12-18",
     title: "Comment on docs",
     body: `Select text in a doc and choose **Comment** to discuss it right where it's written. Reply in threads, react, and resolve when it's done. Everyone sees comments live, the speech bubble at the top lists them all, and replies notify the people in the thread.`,
     article: "docs",

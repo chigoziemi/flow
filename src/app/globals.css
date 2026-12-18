@@ -319,3 +319,39 @@ html {
 .flow-comments .bn-thread {
   border-color: var(--line);
 }
+
+/* Version history: the app's palette rather than the editor kit's blue. */
+.flow-history .bn-versioning-sidebar {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+.flow-history .bn-versioning-sidebar-title {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+.flow-history .bn-versioning-sidebar-list {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+.flow-history .bn-versioning-sidebar .bn-snapshot {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.flow-history .bn-versioning-sidebar .bn-snapshot:hover {
+  background: var(--wash);
+}
+.flow-history .bn-versioning-sidebar .bn-snapshot.selected {
+  border-color: var(--ochre);
+  background: var(--ochre-tint);
+  color: var(--ink);
+}
+.flow-history .bn-versioning-sidebar .bn-snapshot.selected * {
+  color: inherit;
+}

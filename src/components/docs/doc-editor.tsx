@@ -79,9 +79,13 @@ export default function DocEditor({ sync, me, editable, onReady, panel, onCloseP
   const liveEditor = useRef<AnyEditor | null>(null);
   // Comment callbacks run later, so they read the latest context through a ref.
   const ctxRef = useRef(ctx);
+  const closePanelRef = useRef(onClosePanel);
+  const toastRef = useRef(toast);
   useEffect(() => {
     ctxRef.current = ctx;
-  }, [ctx]);
+    closePanelRef.current = onClosePanel;
+    toastRef.current = toast;
+  }, [ctx, onClosePanel, toast]);
   const comments = useMemo(() => {
     const auth = editable ? new EditorThreadAuth(me.id) : new ReadOnlyThreadAuth();
     const threadStore = new FlowThreadStore(me.id, sync.ydoc.getMap("threads"), auth, (notice) =>
@@ -92,7 +96,15 @@ export default function DocEditor({ sync, me, editable, onReady, panel, onCloseP
     return [
       CommentsExtension({ threadStore, resolveUsers }),
       YjsVersioningExtension({
-        storage: docVersionStorage({ sync, editable, getEditor: () => liveEditor.current }),
+        storage: docVersionStorage({
+          sync,
+          editable,
+          getEditor: () => liveEditor.current,
+          onRestored: () => {
+            closePanelRef.current();
+            toastRef.current("Version restored. Everyone in the doc sees it now.");
+          },
+        }),
         resolveUsers,
       }),
     ];
