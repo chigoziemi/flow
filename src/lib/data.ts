@@ -208,6 +208,10 @@ export type DocData = {
   /** The creator, owners and admins can make it private. */
   canSetPrivate: boolean;
   me: { id: string; name: string; color: string };
+  /** Workspace members, for @mentions. */
+  members: (Member & { role: WorkspaceRole })[];
+  /** The workspace's boards this person can open, for board embeds and "Create items". */
+  boards: { id: string; name: string }[];
 };
 
 /** A doc's details (its content is loaded in the browser, through load_doc). */
@@ -224,6 +228,11 @@ export async function getDoc(docId: string): Promise<DocData | null> {
   const ws = shell.workspaces.find((w) => w.id === doc.workspace_id);
   if (!ws) return null;
   const me = shell.profile;
+  const { data: memberRows } = await supabase.from("workspace_members").select("user_id, role").eq("workspace_id", ws.id);
+  const roleOf = new Map((memberRows ?? []).map((m) => [m.user_id, m.role]));
+  const { data: profiles } = roleOf.size
+    ? await supabase.from("profiles").select("id, full_name, email, avatar_color").in("id", [...roleOf.keys()])
+    : { data: [] };
   return {
     doc: {
       id: doc.id,
@@ -237,6 +246,8 @@ export async function getDoc(docId: string): Promise<DocData | null> {
     canEdit: ws.role !== "viewer",
     canSetPrivate: ws.role !== "viewer" && (doc.created_by === me.id || ws.role === "owner" || ws.role === "admin"),
     me: { id: me.id, name: me.full_name || me.email || "Someone", color: colorHex(me.avatar_color) },
+    members: (profiles ?? []).map((p) => ({ ...p, role: roleOf.get(p.id) as WorkspaceRole })),
+    boards: ws.boards.map((b) => ({ id: b.id, name: b.name })),
   };
 }
 

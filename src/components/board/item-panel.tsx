@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, History, MessageCircle, MoreHorizontal, Network, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
+import { AlarmClock, FileText, History, MessageCircle, MoreHorizontal, Network, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { colorVar } from "@/lib/colors";
 import { deserialize, parts } from "@/lib/mentions";
@@ -15,6 +15,7 @@ import { MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { FileList } from "./cells";
 import { ItemActivity } from "./item-activity";
+import { ItemDocs } from "./item-docs";
 import { ItemRelated } from "./item-related";
 import { ItemSchedule } from "./item-schedule";
 import type { BoardApi } from "./use-board";
@@ -50,7 +51,8 @@ export function ItemPanel({
   const composer = useRef<MentionInputHandle>(null);
   const toast = useToast();
   const { trackUpdate } = api;
-  const [tab, setTab] = useState<"updates" | "files" | "related" | "schedule" | "activity">("updates");
+  const [tab, setTab] = useState<"updates" | "files" | "docs" | "related" | "schedule" | "activity">("updates");
+  const [docCount, setDocCount] = useState(0);
   const parent = item.parent_id ? api.items.find((i) => i.id === item.parent_id) : undefined;
   const relatedCount =
     (api.subitemsByParent.get(item.id)?.length ?? 0) + api.dependencies.filter((d) => d.item_id === item.id).length;
@@ -206,6 +208,12 @@ export function ItemPanel({
               <Paperclip size={15} /> Files
               {fileCount > 0 && <span className="text-grey">/ {fileCount}</span>}
             </PanelTab>
+            {api.board.workspace_id && (
+              <PanelTab active={tab === "docs"} onClick={() => setTab("docs")}>
+                <FileText size={15} /> Docs
+                {docCount > 0 && <span className="text-grey">/ {docCount}</span>}
+              </PanelTab>
+            )}
             <PanelTab active={tab === "related"} onClick={() => setTab("related")}>
               <Network size={15} /> Related
               {relatedCount > 0 && <span className="text-grey">/ {relatedCount}</span>}
@@ -224,6 +232,13 @@ export function ItemPanel({
             <ItemActivity api={api} item={item} members={members} />
           ) : tab === "schedule" ? (
             <ItemSchedule api={api} item={item} />
+          ) : tab === "docs" ? (
+            <ItemDocs
+              item={item}
+              workspaceId={api.board.workspace_id}
+              canLink={!api.readOnly && myRole !== "guest" && myRole !== "viewer"}
+              onCount={setDocCount}
+            />
           ) : tab === "related" ? (
             <ItemRelated api={api} item={item} onOpenItem={onOpenItem} />
           ) : tab === "files" ? (

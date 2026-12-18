@@ -8,7 +8,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     date: "2026-12-18",
     title: "Docs: write together, live",
-    body: `Workspaces now have **docs** for meeting notes, plans and briefs. Choose **New doc** from a workspace's **⋯** menu, type **/** to add headings, lists, tables and images, and write with your team at the same time, with everyone's cursor on the page. Docs are in search, can be made private, and go to the Trash when deleted.`,
+    body: `Workspaces now have **docs** for meeting notes, plans and briefs. Choose **New doc** from a workspace's **⋯** menu, type **/** to add headings, lists, tables and images, and write with your team at the same time, with everyone's cursor on the page.
+- **@mention** people to notify them.
+- Show a **live board** with **/board**, or link single items with **/item**.
+- Select lines and choose **Create items** to turn notes into work on a board.
+- Open an item's new **Docs** tab to give it a doc of its own.`,
     article: "docs",
   },
   {

@@ -15,6 +15,7 @@ const KIND: Record<NotificationKind, { icon: keyof typeof Feather.glyphMap; colo
   invited: { icon: "user-plus", color: "slate" },
   automation: { icon: "zap", color: "plum" },
   reminder: { icon: "clock", color: "sage" },
+  doc_mention: { icon: "at-sign", color: "oxblood" },
 };
 
 export default function NotificationsScreen() {

@@ -617,6 +617,7 @@ export type Database = {
           actor_id: string | null
           board_id: string | null
           created_at: string
+          doc_id: string | null
           emailed_at: string | null
           id: string
           item_id: string | null
@@ -661,6 +662,13 @@ export type Database = {
             columns: ["actor_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "docs"
             referencedColumns: ["id"]
           },
           {
@@ -740,6 +748,16 @@ export type Database = {
         Update: { title?: string; icon?: string | null; position?: number }
         Relationships: [
           { foreignKeyName: "docs_workspace_id_fkey"; columns: ["workspace_id"]; isOneToOne: false; referencedRelation: "workspaces"; referencedColumns: ["id"] },
+        ]
+      }
+      item_docs: {
+        Row: { board_id: string; created_at: string; created_by: string | null; doc_id: string; item_id: string }
+        Insert: { board_id: string; doc_id: string; item_id: string }
+        Update: Record<string, never>
+        Relationships: [
+          { foreignKeyName: "item_docs_doc_id_fkey"; columns: ["doc_id"]; isOneToOne: false; referencedRelation: "docs"; referencedColumns: ["id"] },
+          { foreignKeyName: "item_docs_item_id_fkey"; columns: ["item_id"]; isOneToOne: false; referencedRelation: "items"; referencedColumns: ["id"] },
+          { foreignKeyName: "item_docs_board_id_fkey"; columns: ["board_id"]; isOneToOne: false; referencedRelation: "boards"; referencedColumns: ["id"] },
         ]
       }
       trash: {
@@ -960,6 +978,8 @@ export type Database = {
       compact_doc: { Args: { p_doc: string; p_state: string; p_ids: number[]; p_text: string }; Returns: undefined }
       set_doc_private: { Args: { p_doc: string; p_private: boolean }; Returns: undefined }
       trash_doc: { Args: { p_doc: string }; Returns: string }
+      mention_in_doc: { Args: { p_doc: string; p_user: string }; Returns: boolean }
+      create_item_doc: { Args: { p_item: string }; Returns: string }
       set_board_access: { Args: { p_board: string; p_can_edit: boolean; p_user: string }; Returns: undefined }
       set_board_archived: { Args: { p_archived: boolean; p_board: string }; Returns: undefined }
       set_board_private: { Args: { p_board: string; p_private: boolean }; Returns: undefined }

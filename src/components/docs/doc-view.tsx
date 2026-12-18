@@ -1,15 +1,18 @@
 "use client";
 
-import type { BlockNoteEditor } from "@blocknote/core";
 import { CloudOff, Eye, FileText, Lock, LockOpen, MoreHorizontal, SmilePlus, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { deleteDoc, renameDoc, setDocPrivate } from "@/app/(app)/actions";
 import { initials } from "@/lib/colors";
 import type { DocData } from "@/lib/data";
 import { DocSync, type Peer } from "@/lib/docs/sync";
+import { createClient } from "@/lib/supabase/client";
+import { DocContext, type AnyEditor, type DocContextValue } from "./doc-context";
+import { CreateItemsDialog, ItemPickerDialog, type PickedItem } from "./doc-dialogs";
+import { inlineText } from "./inline-text";
 import { useConfirm } from "../ui/confirm";
 import { MenuItem, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
@@ -55,7 +58,9 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
   const [iconOpen, setIconOpen] = useState(false);
   const menuAnchor = useRef<HTMLButtonElement>(null);
   const iconAnchor = useRef<HTMLButtonElement>(null);
-  const editorRef = useRef<BlockNoteEditor | null>(null);
+  const editorRef = useRef<AnyEditor | null>(null);
+  const [picking, setPicking] = useState<AnyEditor | null>(null);
+  const [creating, setCreating] = useState<{ editor: AnyEditor; blocks: { id: string; text: string }[] } | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [, startTransition] = useTransition();
   const ask = useConfirm();
@@ -86,9 +91,62 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
     }, delay);
   }
 
-  const onReady = useCallback((editor: BlockNoteEditor) => {
+  const onReady = useCallback((editor: AnyEditor) => {
     editorRef.current = editor;
   }, []);
+
+  // Private docs: only their creator and the workspace's owners and admins can be told.
+  const mentionable = useMemo(
+    () =>
+      isPrivate
+        ? initial.members.filter((m) => m.id === doc.createdBy || m.role === "owner" || m.role === "admin")
+        : initial.members,
+    [isPrivate, initial.members, doc.createdBy],
+  );
+
+  const ctx = useMemo<DocContextValue>(
+    () => ({
+      docId: doc.id,
+      editable,
+      boards: initial.boards,
+      members: mentionable,
+      pickItem: (editor) => setPicking(editor),
+      createItems: (editor) => {
+        const selected = editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block];
+        const blocks = selected.flatMap((b: { id: string; content?: unknown }) => {
+          if (!Array.isArray(b.content)) return [];
+          // Lines that already link an item stay as they are.
+          if ((b.content as { type?: string }[]).some((c) => c.type === "item")) return [];
+          const text = inlineText(b.content).trim();
+          return text ? [{ id: b.id, text }] : [];
+        });
+        if (blocks.length === 0) {
+          toast("Select some lines of text to turn into items.");
+          return;
+        }
+        if (blocks.length > 100) {
+          toast("Select up to 100 lines at a time.");
+          return;
+        }
+        setCreating({ editor, blocks });
+      },
+      mentioned: (userId, name) => {
+        void createClient()
+          .rpc("mention_in_doc", { p_doc: doc.id, p_user: userId })
+          .then(({ data, error }) => {
+            if (error) toast(`Couldn't notify ${name}`);
+            else if (data === false) toast(`${name} can't open this doc, so they weren't notified.`);
+          });
+      },
+    }),
+    [doc.id, editable, initial.boards, mentionable, toast],
+  );
+
+  function insertItem(editor: AnyEditor, item: PickedItem) {
+    setPicking(null);
+    editor.focus();
+    editor.insertInlineContent([{ type: "item", props: item }, " "]);
+  }
 
   async function remove() {
     setMenuOpen(false);
@@ -262,8 +320,31 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
           )}
         </div>
         <div className="mt-6">
-          <DocEditor sync={sync} me={me} editable={editable} onReady={onReady} />
+          <DocContext.Provider value={ctx}>
+            <DocEditor sync={sync} me={me} editable={editable} onReady={onReady} />
+          </DocContext.Provider>
         </div>
+        {picking && (
+          <ItemPickerDialog boards={initial.boards} onPick={(item) => insertItem(picking, item)} onClose={() => setPicking(null)} />
+        )}
+        {creating && (
+          <CreateItemsDialog
+            lines={creating.blocks.map((b) => b.text)}
+            boards={initial.boards}
+            onClose={() => setCreating(null)}
+            onCreated={(boardId, boardName, items) => {
+              const { editor, blocks } = creating;
+              setCreating(null);
+              blocks.forEach((b, i) => {
+                if (editor.getBlock(b.id)) editor.updateBlock(b.id, { content: [{ type: "item", props: items[i] }] });
+              });
+              toast(`Created ${items.length} ${items.length === 1 ? "item" : "items"} on ${boardName}`, {
+                label: "Open board",
+                run: () => router.push(`/boards/${boardId}`),
+              });
+            }}
+          />
+        )}
       </div>
     </div>
   );

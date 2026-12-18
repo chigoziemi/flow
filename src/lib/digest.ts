@@ -8,6 +8,8 @@ export type DigestNotification = {
   board: string | null;
   item_id: string | null;
   item: string | null;
+  doc_id?: string | null;
+  doc?: string | null;
   workspace: string | null;
   created_at: string;
 };
@@ -40,6 +42,8 @@ export function describeNotification(n: DigestNotification) {
     case "invited":
       if (n.board_id) return `${who} added you to the “${n.board ?? "shared"}” board`;
       return `${who} added you to ${n.workspace ? `the “${n.workspace}” workspace` : "a workspace"}`;
+    case "doc_mention":
+      return `${who} mentioned you in “${n.doc || n.message || "a doc"}”`;
     case "automation":
       return n.message ? `${n.message}${n.item ? ` (${item}${where})` : ""}` : `An automation flagged ${item}${where}`;
     default:
@@ -48,6 +52,7 @@ export function describeNotification(n: DigestNotification) {
 }
 
 function linkFor(n: DigestNotification, site: string) {
+  if (n.doc_id) return `${site}/docs/${n.doc_id}`;
   if (n.board_id && n.item_id) return `${site}/boards/${n.board_id}?item=${n.item_id}`;
   if (n.board_id) return `${site}/boards/${n.board_id}`;
   return `${site}/home`;

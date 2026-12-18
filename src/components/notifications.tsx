@@ -19,16 +19,18 @@ type Notification = {
   read_at: string | null;
   board_id: string | null;
   item_id: string | null;
+  doc_id: string | null;
   actor: Member | null;
   board: { name: string } | null;
   item: { name: string } | null;
   update: { body: string } | null;
   workspace: { name: string } | null;
+  doc: { title: string } | null;
   message: string | null;
 };
 
 const SELECT =
-  "id, kind, message, created_at, read_at, board_id, item_id, actor:profiles(id, full_name, email, avatar_color), board:boards(name), item:items(name), update:item_updates(body), workspace:workspaces(name)";
+  "id, kind, message, created_at, read_at, board_id, item_id, doc_id, doc:docs(title), actor:profiles(id, full_name, email, avatar_color), board:boards(name), item:items(name), update:item_updates(body), workspace:workspaces(name)";
 
 /** Bell in the top bar: mentions, assignments and invites, live. */
 export function NotificationBell({ userId }: { userId: string }) {
@@ -76,7 +78,8 @@ export function NotificationBell({ userId }: { userId: string }) {
   function openNotification(n: Notification) {
     void markRead(n.read_at ? [] : [n.id]);
     setOpen(false);
-    if (n.board_id) router.push(n.item_id ? `/boards/${n.board_id}?item=${n.item_id}` : `/boards/${n.board_id}`);
+    if (n.doc_id) router.push(`/docs/${n.doc_id}`);
+    else if (n.board_id) router.push(n.item_id ? `/boards/${n.board_id}?item=${n.item_id}` : `/boards/${n.board_id}`);
     else router.push("/home");
   }
 
@@ -169,7 +172,7 @@ export function NotificationBell({ userId }: { userId: string }) {
                   )}
                   <span className="mt-1 block text-xs text-grey">
                     {timeAgo(n.created_at)}
-                    {n.board && ` · ${n.board.name}`}
+                    {n.board ? ` · ${n.board.name}` : n.kind === "doc_mention" && n.workspace ? ` · ${n.workspace.name}` : ""}
                   </span>
                 </span>
                 {!n.read_at && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-oxblood" aria-label="Unread" />}
@@ -189,6 +192,8 @@ function describe(n: Notification) {
       return <>mentioned you on {item}</>;
     case "assigned":
       return <>assigned you to {item}</>;
+    case "doc_mention":
+      return <>mentioned you in “{n.doc?.title || n.message || "a doc"}”</>;
     case "invited":
       if (n.board_id) return <>added you to {n.board?.name ? `the “${n.board.name}” board` : "a board"}</>;
       return <>added you to {n.workspace?.name ? `“${n.workspace.name}”` : "a workspace"}</>;
@@ -199,8 +204,8 @@ function describe(n: Notification) {
 
 function KindIcon({ kind }: { kind: NotificationKind }) {
   const Icon =
-    kind === "mention" ? AtSign : kind === "assigned" ? UserRoundCheck : kind === "automation" ? Zap : kind === "reminder" ? AlarmClock : UserPlus;
+    kind === "mention" || kind === "doc_mention" ? AtSign : kind === "assigned" ? UserRoundCheck : kind === "automation" ? Zap : kind === "reminder" ? AlarmClock : UserPlus;
   const color =
-    kind === "mention" ? "oxblood" : kind === "assigned" ? "ochre" : kind === "automation" ? "plum" : kind === "reminder" ? "sage" : "slate";
+    kind === "mention" || kind === "doc_mention" ? "oxblood" : kind === "assigned" ? "ochre" : kind === "automation" ? "plum" : kind === "reminder" ? "sage" : "slate";
   return <Icon size={14} className="rounded-full p-0.5 text-white" style={{ background: colorVar(color) }} />;
 }

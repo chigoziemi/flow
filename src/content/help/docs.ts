@@ -26,6 +26,22 @@ Everything saves as you type. The top of the page says **Saved**, or **Offline**
 
 Everyone with the doc open sees each other's changes straight away, with a coloured cursor and name for each person. Their avatars show at the top of the page.
 
+## Mention people
+
+Type **@** and pick someone to mention them. They get a notification in Flow, by email in their daily digest, and on their phone. People who can't open the doc (because it's private) aren't notified, and Flow tells you so.
+
+## Boards and items in a doc
+
+- Type **/board** to show a live table of one of the workspace's boards. It updates as people change the board. Choose a row to open that item.
+- Type **/item** to link one item. The link shows the item's name and status, and stays up to date.
+- Turn notes into work: select some lines, then choose **Create items** in the toolbar that appears. Pick a board and group, and each line becomes an item, with the line turned into a link to it.
+
+Someone who can't open a board sees "You don't have access to this board" instead of its contents.
+
+## Docs on items
+
+Open an item and choose the **Docs** tab to make a new doc for it, or attach one that already exists. The doc stays in the workspace's list too.
+
 ## Who can see a doc
 
 Everyone in the workspace can open its docs. Members, admins and owners can edit; viewers can read.
