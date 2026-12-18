@@ -984,6 +984,13 @@ export type Database = {
       trash_doc: { Args: { p_doc: string }; Returns: string }
       mention_in_doc: { Args: { p_doc: string; p_user: string }; Returns: boolean }
       comment_in_doc: { Args: { p_doc: string; p_users: string[]; p_excerpt: string }; Returns: number }
+      list_doc_versions: { Args: { p_doc: string; p_before?: number }; Returns: Json }
+      get_doc_version: { Args: { p_version: number }; Returns: string }
+      save_doc_version: {
+        Args: { p_doc: string; p_state: string; p_name?: string; p_restored_from?: number }
+        Returns: Json
+      }
+      rename_doc_version: { Args: { p_version: number; p_name: string }; Returns: undefined }
       create_item_doc: { Args: { p_item: string }; Returns: string }
       set_board_access: { Args: { p_board: string; p_can_edit: boolean; p_user: string }; Returns: undefined }
       set_board_archived: { Args: { p_archived: boolean; p_board: string }; Returns: undefined }

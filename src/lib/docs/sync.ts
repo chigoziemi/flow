@@ -142,6 +142,12 @@ export class DocSync {
     }
   }
 
+  /** Saves and merges every edit, so the version history holds the doc as it is now. */
+  async saveNow() {
+    await this.flush();
+    await this.maybeCompact(true);
+  }
+
   /** Has edits that aren't saved yet. */
   get unsaved() {
     return this.pending.length > 0 || this.flushing;
@@ -349,13 +355,13 @@ export class DocSync {
   };
 }
 
-function toB64(u: Uint8Array) {
+export function toB64(u: Uint8Array) {
   let s = "";
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
   return btoa(s);
 }
 
-function fromB64(b: string) {
+export function fromB64(b: string) {
   // Postgres' encode(…, 'base64') wraps lines.
   const s = atob(b.replace(/\s/g, ""));
   const u = new Uint8Array(s.length);

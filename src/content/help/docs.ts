@@ -28,6 +28,16 @@ Everything saves as you type. The top of the page says **Saved**, or **Offline**
 
 Everyone with the doc open sees each other's changes straight away, with a coloured cursor and name for each person. Their avatars show at the top of the page.
 
+## Comments
+
+Select some text and choose **Comment** to start a discussion about it. The text is highlighted for everyone, and the comment stays with the text even as the doc is edited around it.
+
+- Tap highlighted text to read its comments and reply. Press **Enter** to post, **Shift+Enter** for a new line.
+- React with an emoji, edit or delete your own comments, and choose **✓** to resolve a thread when it's settled.
+- Choose the **speech bubble** at the top of the doc to see every comment, open or resolved. On a phone they slide up from the bottom.
+- Starting a comment tells the doc's creator; replying tells everyone already in that thread.
+- Anyone who can edit the doc can comment. People with view-only access can read the comments.
+
 ## Mention people
 
 Type **@** and pick someone to mention them. They get a notification in Flow, by email in their daily digest, and on their phone. People who can't open the doc (because it's private) aren't notified, and Flow tells you so.

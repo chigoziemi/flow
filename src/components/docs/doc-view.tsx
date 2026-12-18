@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudOff, Eye, FileText, Lock, LockOpen, MessageSquare, MoreHorizontal, SmilePlus, Trash2 } from "lucide-react";
+import { CloudOff, Eye, FileText, History, Lock, LockOpen, MessageSquare, MoreHorizontal, SmilePlus, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -91,7 +91,8 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
     }, delay);
   }
 
-  const [showComments, setShowComments] = useState(false);
+  const [panel, setPanel] = useState<"comments" | "history" | null>(null);
+  const togglePanel = (p: "comments" | "history") => setPanel((cur) => (cur === p ? null : p));
 
   const onReady = useCallback((editor: AnyEditor) => {
     editorRef.current = editor;
@@ -145,7 +146,12 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
         // A new thread tells the doc's creator; a reply tells everyone already in the thread.
         const ids = kind === "thread" ? (doc.createdBy ? [doc.createdBy] : []) : userIds;
         if (ids.length === 0) return;
-        void createClient().rpc("comment_in_doc", { p_doc: doc.id, p_users: ids, p_excerpt: excerpt });
+        // A Supabase query only runs once it's awaited or then'd.
+        void createClient()
+          .rpc("comment_in_doc", { p_doc: doc.id, p_users: ids, p_excerpt: excerpt })
+          .then(({ error }) => {
+            if (error) toast("Your comment was saved, but people couldn't be notified.");
+          });
       },
     }),
     [doc.id, doc.createdBy, editable, initial.boards, initial.members, mentionable, toast],
@@ -190,7 +196,7 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
   const others = dedupe(peers).filter((p) => p.userId !== me.id);
 
   return (
-    <div className={`paper-light scroll-quiet h-full overflow-y-auto bg-paper ${showComments ? "sm:pr-96" : ""}`}>
+    <div className={`paper-light scroll-quiet h-full overflow-y-auto bg-paper ${panel ? "sm:pr-96" : ""}`}>
       <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-paper/95 px-4 py-2 backdrop-blur sm:px-8">
         <p className="min-w-0 flex-1 truncate text-sm text-grey">
           {workspaceName} <span className="text-soft">/</span> {title || "Untitled doc"}
@@ -199,13 +205,23 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
         <SaveStatus status={status} editable={editable} />
         <button
           type="button"
-          onClick={() => setShowComments((v) => !v)}
-          aria-pressed={showComments}
+          onClick={() => togglePanel("comments")}
+          aria-pressed={panel === "comments"}
           aria-label="Comments"
           title="Comments"
-          className={`tap flex items-center justify-center rounded-md p-1.5 hover:bg-wash ${showComments ? "bg-wash text-ink" : "text-grey"}`}
+          className={`tap flex items-center justify-center rounded-md p-1.5 hover:bg-wash ${panel === "comments" ? "bg-wash text-ink" : "text-grey"}`}
         >
           <MessageSquare size={18} />
+        </button>
+        <button
+          type="button"
+          onClick={() => togglePanel("history")}
+          aria-pressed={panel === "history"}
+          aria-label="Version history"
+          title="Version history"
+          className={`tap flex items-center justify-center rounded-md p-1.5 hover:bg-wash ${panel === "history" ? "bg-wash text-ink" : "text-grey"}`}
+        >
+          <History size={18} />
         </button>
         {others.length > 0 && (
           <div className="flex -space-x-1.5" aria-label={`${others.length} ${others.length === 1 ? "other person" : "others"} here`}>
@@ -345,8 +361,8 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
               me={me}
               editable={editable}
               onReady={onReady}
-              showComments={showComments}
-              onCloseComments={() => setShowComments(false)}
+              panel={panel}
+              onClosePanel={() => setPanel(null)}
             />
           </DocContext.Provider>
         </div>

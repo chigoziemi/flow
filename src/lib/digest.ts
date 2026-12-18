@@ -45,7 +45,7 @@ export function describeNotification(n: DigestNotification) {
     case "doc_mention":
       return `${who} mentioned you in “${n.doc || n.message || "a doc"}”`;
     case "doc_comment":
-      return `${who} commented in “${n.doc || "a doc"}”${n.message ? `: “${n.message}”` : ""}`;
+      return `${who} commented in “${n.doc || "Untitled doc"}”${n.message ? `: “${n.message}”` : ""}`;
     case "automation":
       return n.message ? `${n.message}${n.item ? ` (${item}${where})` : ""}` : `An automation flagged ${item}${where}`;
     default:

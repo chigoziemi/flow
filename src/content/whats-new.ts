@@ -7,6 +7,12 @@ import type { WhatsNewEntry } from "@/lib/help";
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     date: "2026-12-18",
+    title: "Comment on docs",
+    body: `Select text in a doc and choose **Comment** to discuss it right where it's written. Reply in threads, react, and resolve when it's done. Everyone sees comments live, the speech bubble at the top lists them all, and replies notify the people in the thread.`,
+    article: "docs",
+  },
+  {
+    date: "2026-12-18",
     title: "Made for every phone and tablet",
     body: `Flow now fits every screen, from small Android phones and iPhones to tablets and folding phones, open or closed:
 - the page always fits between the browser bars, and the installed app keeps clear of the notch, camera and home bar,

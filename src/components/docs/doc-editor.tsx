@@ -3,10 +3,11 @@
 import "@blocknote/mantine/style.css";
 import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core/extensions";
 import { CommentsExtension } from "@blocknote/core/comments";
-import { withCollaboration } from "@blocknote/core/yjs";
+import { withCollaboration, YjsVersioningExtension } from "@blocknote/core/yjs";
 import { BlockNoteView, type Theme } from "@blocknote/mantine";
 import {
   FormattingToolbar,
+  FloatingComposerController,
   FormattingToolbarController,
   getDefaultReactSlashMenuItems,
   getFormattingToolbarItems,
@@ -18,6 +19,7 @@ import {
   useCreateBlockNote,
   type DefaultReactSuggestionItem,
 } from "@blocknote/react";
+import { VersioningSidebar } from "@blocknote/react/versioning";
 import { LayoutGrid, ListPlus, Rows3, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveDocFileUrl, uploadDocFile } from "@/lib/docs/files";
@@ -25,6 +27,8 @@ import type { DocSync, Me } from "@/lib/docs/sync";
 import { docSchema } from "./blocks";
 import { EditorThreadAuth, FlowThreadStore, ReadOnlyThreadAuth, toCommentUser } from "./comments";
 import { inlineText } from "./inline-text";
+import { docVersionStorage } from "./versions";
+import { useToast } from "../ui/toast";
 import { useDocContext, type AnyEditor } from "./doc-context";
 
 /** Every colour is one of the app's CSS variables, so dark mode follows on its own. */
@@ -62,14 +66,17 @@ type Props = {
   me: Me;
   editable: boolean;
   onReady?: (editor: AnyEditor) => void;
-  /** Whether the list of comment threads is open. */
-  showComments: boolean;
-  onCloseComments: () => void;
+  /** The side panel that's open, if any. */
+  panel: "comments" | "history" | null;
+  onClosePanel: () => void;
 };
 
 /** The block editor, bound to the doc's shared Yjs fragment. Loaded only in the browser. */
-export default function DocEditor({ sync, me, editable, onReady, showComments, onCloseComments }: Props) {
+export default function DocEditor({ sync, me, editable, onReady, panel, onClosePanel }: Props) {
   const ctx = useDocContext();
+  const toast = useToast();
+  const showComments = panel === "comments";
+  const liveEditor = useRef<AnyEditor | null>(null);
   // Comment callbacks run later, so they read the latest context through a ref.
   const ctxRef = useRef(ctx);
   useEffect(() => {
@@ -80,10 +87,15 @@ export default function DocEditor({ sync, me, editable, onReady, showComments, o
     const threadStore = new FlowThreadStore(me.id, sync.ydoc.getMap("threads"), auth, (notice) =>
       ctxRef.current.commented(notice),
     );
-    return CommentsExtension({
-      threadStore,
-      resolveUsers: async (ids) => ids.map((id) => toCommentUser(ctxRef.current.allMembers.find((m) => m.id === id), id)),
-    });
+    const resolveUsers = async (ids: string[]) =>
+      ids.map((id) => toCommentUser(ctxRef.current.allMembers.find((m) => m.id === id), id));
+    return [
+      CommentsExtension({ threadStore, resolveUsers }),
+      YjsVersioningExtension({
+        storage: docVersionStorage({ sync, editable, getEditor: () => liveEditor.current }),
+        resolveUsers,
+      }),
+    ];
   }, [sync, me.id, editable]);
   const editor = useCreateBlockNote(
     withCollaboration({
@@ -96,12 +108,13 @@ export default function DocEditor({ sync, me, editable, onReady, showComments, o
       },
       uploadFile: (file: File) => uploadDocFile(sync.docId, file),
       resolveFileUrl: resolveDocFileUrl,
-      extensions: [comments],
+      extensions: comments,
     }),
     [sync, comments],
   ) as unknown as AnyEditor;
 
   useEffect(() => {
+    liveEditor.current = editor;
     sync.setTextSource(() => blocksToText(editor.document as Block[]));
     onReady?.(editor);
   }, [editor, sync, onReady]);
@@ -153,7 +166,11 @@ export default function DocEditor({ sync, me, editable, onReady, showComments, o
       className="flow-doc"
       slashMenu={false}
       formattingToolbar={false}
+      // With the comments panel open, threads open in the panel rather than over the text
+      // (both at once fight over which thread is selected).
+      comments={!showComments}
     >
+      {showComments && <FloatingComposerController />}
       <SuggestionMenuController
         triggerCharacter="/"
         getItems={async (query) => filterSuggestionItems(slashItems(), query)}
@@ -167,7 +184,10 @@ export default function DocEditor({ sync, me, editable, onReady, showComments, o
           </FormattingToolbar>
         )}
       />
-      {showComments && <CommentsPanel onClose={onCloseComments} />}
+      {showComments && <CommentsPanel onClose={onClosePanel} />}
+      {panel === "history" && (
+        <HistoryPanel onClose={onClosePanel} onError={() => toast("Couldn't load the version history. Check your connection.")} />
+      )}
     </BlockNoteView>
   );
 }
@@ -213,6 +233,18 @@ function CommentsPanel({ onClose }: { onClose: () => void }) {
           <ThreadsSidebar filter={filter} sort="position" />
         )}
       </div>
+    </aside>
+  );
+}
+
+/** Earlier versions of the doc: the editor shows the one picked, read-only, until the panel closes. */
+function HistoryPanel({ onClose, onError }: { onClose: () => void; onError: () => void }) {
+  return (
+    <aside
+      aria-label="Version history"
+      className="flow-history fixed inset-x-0 bottom-0 z-40 flex max-h-[55dvh] flex-col rounded-t-xl border-t border-line bg-paper pb-safe shadow-[0_-12px_40px_rgba(0,0,0,0.15)] sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-[calc(3rem+env(safe-area-inset-top))] sm:max-h-none sm:w-96 sm:rounded-none sm:border-l sm:border-t-0 sm:shadow-[-12px_0_40px_rgba(0,0,0,0.12)]"
+    >
+      <VersioningSidebar onClose={onClose} onError={onError} />
     </aside>
   );
 }

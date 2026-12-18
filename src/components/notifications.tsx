@@ -198,7 +198,7 @@ function describe(n: Notification) {
     case "doc_mention":
       return <>mentioned you in “{n.doc?.title || n.message || "a doc"}”</>;
     case "doc_comment":
-      return <>commented in “{n.doc?.title || "a doc"}”</>;
+      return <>commented in “{n.doc?.title || "Untitled doc"}”</>;
     case "invited":
       if (n.board_id) return <>added you to {n.board?.name ? `the “${n.board.name}” board` : "a board"}</>;
       return <>added you to {n.workspace?.name ? `“${n.workspace.name}”` : "a workspace"}</>;
