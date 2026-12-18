@@ -80,6 +80,29 @@
   --label-sand: #4a463e;
 }
 
+/* Accent presets (Settings → Appearance). Only the accent family changes; oxblood stays
+   the colour for danger and the paper/ink base stays the house palette. */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-accent="forest"] { --ochre: #3f7a52; --ochre-tint: #e3efe5; --select-tint: #d9e8dc; --link: #2f5a4b; }
+:root[data-accent="slate"] { --ochre: #3d6a9a; --ochre-tint: #e2eaf4; --select-tint: #d8e3f0; --link: #2d5f93; }
+:root[data-accent="plum"] { --ochre: #7d4b78; --ochre-tint: #f0e4ef; --select-tint: #e9dbe7; --link: #6e3f69; }
+:root[data-accent="teal"] { --ochre: #2f7a78; --ochre-tint: #dfefee; --select-tint: #d3e8e7; --link: #24615f; }
+:root[data-accent="terracotta"] { --ochre: #b0573a; --ochre-tint: #f6e4dc; --select-tint: #f0d9cf; --link: #8f4329; }
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="forest"]:not([data-theme="light"]) { --ochre: #7fbf92; --ochre-tint: #1f3326; --select-tint: #233a2b; --link: #8fc2ad; }
+  :root[data-accent="slate"]:not([data-theme="light"]) { --ochre: #8db4de; --ochre-tint: #1f2a38; --select-tint: #243142; --link: #9cc0e6; }
+  :root[data-accent="plum"]:not([data-theme="light"]) { --ochre: #c79ac2; --ochre-tint: #33232f; --select-tint: #3a2836; --link: #d2a6cd; }
+  :root[data-accent="teal"]:not([data-theme="light"]) { --ochre: #7cc6c2; --ochre-tint: #1c3332; --select-tint: #213b3a; --link: #8fd0cc; }
+  :root[data-accent="terracotta"]:not([data-theme="light"]) { --ochre: #e0957a; --ochre-tint: #3a2620; --select-tint: #42291f; --link: #e8a58b; }
+}
+:root[data-accent="forest"][data-theme="dark"] { --ochre: #7fbf92; --ochre-tint: #1f3326; --select-tint: #233a2b; --link: #8fc2ad; }
+:root[data-accent="slate"][data-theme="dark"] { --ochre: #8db4de; --ochre-tint: #1f2a38; --select-tint: #243142; --link: #9cc0e6; }
+:root[data-accent="plum"][data-theme="dark"] { --ochre: #c79ac2; --ochre-tint: #33232f; --select-tint: #3a2836; --link: #d2a6cd; }
+:root[data-accent="teal"][data-theme="dark"] { --ochre: #7cc6c2; --ochre-tint: #1c3332; --select-tint: #213b3a; --link: #8fd0cc; }
+:root[data-accent="terracotta"][data-theme="dark"] { --ochre: #e0957a; --ochre-tint: #3a2620; --select-tint: #42291f; --link: #e8a58b; }
+
 @theme inline {
   --font-sans: var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
   --font-serif: var(--font-newsreader), Georgia, serif;
@@ -154,7 +177,27 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 @media (prefers-color-scheme: dark) {
-  input[type="date"]::-webkit-calendar-picker-indicator {
+  :root:not([data-theme="light"]) input[type="date"]::-webkit-calendar-picker-indicator {
     filter: invert(1);
   }
+}
+:root[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+/* Docs: links inside board embeds and item chips use the app's colours, not the editor's. */
+.flow-doc .flow-embed a,
+.flow-doc a[data-item-chip] {
+  color: var(--ink);
+  text-decoration: none;
+}
+.flow-doc .flow-embed a:hover,
+.flow-doc a[data-item-chip]:hover span:first-of-type {
+  text-decoration: underline;
+}
+.flow-doc .flow-embed a.text-link {
+  color: var(--link);
+}
+.flow-doc .flow-embed a.text-link:hover {
+  text-decoration: underline;
 }

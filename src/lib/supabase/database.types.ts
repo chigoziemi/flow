@@ -703,6 +703,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          accent: string
           avatar_color: string
           created_at: string
           email: string | null
@@ -710,6 +711,7 @@ export type Database = {
           full_name: string | null
           id: string
           onboarding_dismissed_at: string | null
+          theme: string
         }
         Insert: {
           avatar_color?: string
@@ -727,6 +729,8 @@ export type Database = {
           full_name?: string | null
           id?: string
           onboarding_dismissed_at?: string | null
+          theme?: string
+          accent?: string
         }
         Relationships: []
       }

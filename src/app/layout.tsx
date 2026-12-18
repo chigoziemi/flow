@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import { PwaProvider } from "@/components/pwa";
+import { APPEARANCE_SCRIPT } from "@/lib/appearance";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -33,7 +34,14 @@ export const viewport: Viewport = { themeColor: "#000000" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${plexSans.variable} ${newsreader.variable} ${plexMono.variable}`}>
+    <html
+      lang="en"
+      // The appearance script below sets data-theme/data-accent before React hydrates.
+      suppressHydrationWarning
+      className={`${plexSans.variable} ${newsreader.variable} ${plexMono.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
+      </head>
       <body>
         <PwaProvider>{children}</PwaProvider>
       </body>
