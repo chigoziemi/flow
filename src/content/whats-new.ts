@@ -7,6 +7,12 @@ import type { WhatsNewEntry } from "@/lib/help";
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     date: "2026-12-18",
+    title: "Light, dark, and your own accent colour",
+    body: `Flow no longer has to follow your device's dark mode. Open the menu under your initials and choose **Light**, **Dark** or **Auto**, or go to **Account settings → Appearance** to also pick an accent colour: ochre, forest, slate blue, plum, teal or terracotta. Your choice follows you to every device.`,
+    article: "account-settings",
+  },
+  {
+    date: "2026-12-18",
     title: "Docs: write together, live",
     body: `Workspaces now have **docs** for meeting notes, plans and briefs. Choose **New doc** from a workspace's **⋯** menu, type **/** to add headings, lists, tables and images, and write with your team at the same time, with everyone's cursor on the page.
 - **@mention** people to notify them.

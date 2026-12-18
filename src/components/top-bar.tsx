@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { SharedBoard, WorkspaceWithBoards } from "@/lib/data";
 import type { Profile } from "@/lib/types";
+import { AppearanceSync, ThemeSwitch } from "./appearance";
 import { Logo } from "./logo";
 import { useMobileNav } from "./mobile-nav";
 import { NotificationBell } from "./notifications";
@@ -88,6 +89,9 @@ export function TopBar({
           <p className="font-medium">{profile.full_name}</p>
           <p className="truncate text-sm text-grey">{profile.email}</p>
         </div>
+        <div className="border-b border-line px-1 py-2">
+          <ThemeSwitch />
+        </div>
         <div className="border-b border-line py-1.5">
           <MenuLink href="/my-work" onClick={() => setOpen(false)}>
             <ListChecks size={15} className="opacity-70" /> My work
@@ -147,6 +151,7 @@ export function TopBar({
           </button>
         </form>
       </Popover>
+      <AppearanceSync theme={profile.theme} accent={profile.accent} />
       {searching && <SearchDialog workspaces={workspaces} shared={shared} onClose={() => setSearching(false)} />}
     </header>
   );

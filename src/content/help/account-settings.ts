@@ -3,7 +3,7 @@ import type { HelpArticle } from "@/lib/help";
 export const article: HelpArticle = {
   slug: "account-settings",
   title: "Your account",
-  summary: "Your name and colour, password, daily email, API tokens, and deleting your account.",
+  summary: "Your name and colour, light or dark theme, password, daily email, API tokens, and deleting your account.",
   category: "account",
   body: `
 Open **Account settings** from your initials at the top right.
@@ -11,6 +11,12 @@ Open **Account settings** from your initials at the top right.
 ## Profile
 
 Your name and avatar colour show on boards, updates and mentions. Your email address is the one you sign in with.
+
+## Appearance
+
+Choose **Light**, **Dark** or **Auto**. Auto follows your phone or computer, so Flow turns dark when your device does. You can also switch it from the menu under your initials.
+
+Pick an **accent colour** for highlights, selected rows and links. Only you see your choice, and it's saved to your account, so it follows you to every device you sign in on.
 
 ## Password
 

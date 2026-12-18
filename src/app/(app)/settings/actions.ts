@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteAccount } from "@/lib/account";
+import { normalize } from "@/lib/appearance";
 import { LABEL_COLORS } from "@/lib/colors";
 import { createClient } from "@/lib/supabase/server";
 
@@ -92,4 +93,19 @@ export async function deleteMyAccount(password: string) {
   // The account is gone; clear this browser's session cookies.
   await supabase.auth.signOut({ scope: "local" });
   redirect("/login?deleted=1");
+}
+
+/** Saves light/dark/device and the accent colour, so they follow the person to other devices. */
+export async function setAppearance(theme: string, accent: string) {
+  const a = normalize({ theme, accent });
+  if (a.theme !== theme || a.accent !== accent) return { error: "Pick one of the options." };
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) return { error: "Please sign in again." };
+  const { error } = await supabase.from("profiles").update({ theme: a.theme, accent: a.accent }).eq("id", userId);
+  if (error) return { error: error.message };
+  // The shell carries the profile; refresh it so other tabs and pages pick up the choice.
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

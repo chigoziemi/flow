@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { AppearanceSettings } from "@/components/appearance";
 import { Avatar } from "@/components/ui/avatar";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useToast } from "@/components/ui/toast";
@@ -16,6 +17,9 @@ export function SettingsForms({ profile }: { profile: Profile }) {
   return (
     <div className="mt-10 space-y-8">
       <ProfileForm profile={profile} />
+      <Card title="Appearance" hint="Light or dark, and the colour Flow uses for highlights. Saved to your account, so it follows you to every device.">
+        <AppearanceSettings />
+      </Card>
       <EmailForm profile={profile} />
       <PasswordForm />
     </div>
