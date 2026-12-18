@@ -2,6 +2,7 @@
 
 import "@blocknote/mantine/style.css";
 import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core/extensions";
+import { CommentsExtension } from "@blocknote/core/comments";
 import { withCollaboration } from "@blocknote/core/yjs";
 import { BlockNoteView, type Theme } from "@blocknote/mantine";
 import {
@@ -10,16 +11,18 @@ import {
   getDefaultReactSlashMenuItems,
   getFormattingToolbarItems,
   SuggestionMenuController,
+  ThreadsSidebar,
   useBlockNoteEditor,
   useComponentsContext,
   useCreateBlockNote,
   type DefaultReactSuggestionItem,
 } from "@blocknote/react";
-import { LayoutGrid, ListPlus, Rows3 } from "lucide-react";
-import { useEffect } from "react";
+import { LayoutGrid, ListPlus, Rows3, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveDocFileUrl, uploadDocFile } from "@/lib/docs/files";
 import type { DocSync, Me } from "@/lib/docs/sync";
 import { docSchema } from "./blocks";
+import { EditorThreadAuth, FlowThreadStore, ReadOnlyThreadAuth, toCommentUser } from "./comments";
 import { inlineText } from "./inline-text";
 import { useDocContext, type AnyEditor } from "./doc-context";
 
@@ -58,11 +61,29 @@ type Props = {
   me: Me;
   editable: boolean;
   onReady?: (editor: AnyEditor) => void;
+  /** Whether the list of comment threads is open. */
+  showComments: boolean;
+  onCloseComments: () => void;
 };
 
 /** The block editor, bound to the doc's shared Yjs fragment. Loaded only in the browser. */
-export default function DocEditor({ sync, me, editable, onReady }: Props) {
+export default function DocEditor({ sync, me, editable, onReady, showComments, onCloseComments }: Props) {
   const ctx = useDocContext();
+  // Comment callbacks run later, so they read the latest context through a ref.
+  const ctxRef = useRef(ctx);
+  useEffect(() => {
+    ctxRef.current = ctx;
+  }, [ctx]);
+  const comments = useMemo(() => {
+    const auth = editable ? new EditorThreadAuth(me.id) : new ReadOnlyThreadAuth();
+    const threadStore = new FlowThreadStore(me.id, sync.ydoc.getMap("threads"), auth, (notice) =>
+      ctxRef.current.commented(notice),
+    );
+    return CommentsExtension({
+      threadStore,
+      resolveUsers: async (ids) => ids.map((id) => toCommentUser(ctxRef.current.allMembers.find((m) => m.id === id), id)),
+    });
+  }, [sync, me.id, editable]);
   const editor = useCreateBlockNote(
     withCollaboration({
       schema: docSchema,
@@ -74,8 +95,9 @@ export default function DocEditor({ sync, me, editable, onReady }: Props) {
       },
       uploadFile: (file: File) => uploadDocFile(sync.docId, file),
       resolveFileUrl: resolveDocFileUrl,
+      extensions: [comments],
     }),
-    [sync],
+    [sync, comments],
   ) as unknown as AnyEditor;
 
   useEffect(() => {
@@ -144,7 +166,53 @@ export default function DocEditor({ sync, me, editable, onReady }: Props) {
           </FormattingToolbar>
         )}
       />
+      {showComments && <CommentsPanel onClose={onCloseComments} />}
     </BlockNoteView>
+  );
+}
+
+/** Every comment thread in the doc: a side panel on wide screens, a sheet from the bottom on phones. */
+function CommentsPanel({ onClose }: { onClose: () => void }) {
+  const [filter, setFilter] = useState<"open" | "resolved">("open");
+  const threads = useThreads();
+  const shown = [...threads.values()].filter((t) => !t.deletedAt && t.resolved === (filter === "resolved")).length;
+  return (
+    <aside
+      aria-label="Comments"
+      className="flow-comments fixed inset-x-0 bottom-0 z-40 flex max-h-[70dvh] flex-col rounded-t-xl border-t border-line bg-paper pb-safe shadow-[0_-12px_40px_rgba(0,0,0,0.15)] sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-[calc(3rem+env(safe-area-inset-top))] sm:max-h-none sm:w-96 sm:rounded-none sm:border-l sm:border-t-0 sm:shadow-[-12px_0_40px_rgba(0,0,0,0.12)]"
+    >
+      <header className="flex items-center gap-2 border-b border-line px-4 py-2">
+        <h2 className="mr-auto font-serif text-xl">Comments</h2>
+        <div role="radiogroup" aria-label="Show" className="flex rounded-lg border border-line p-0.5 text-sm">
+          {(["open", "resolved"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              role="radio"
+              aria-checked={filter === f}
+              onClick={() => setFilter(f)}
+              className={`tap rounded-md px-2.5 py-1 ${filter === f ? "bg-ink text-paper" : "text-grey hover:bg-wash"}`}
+            >
+              {f === "open" ? "Open" : "Resolved"}
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close comments" className="tap flex items-center justify-center rounded-md p-1.5 text-grey hover:bg-wash">
+          <X size={18} />
+        </button>
+      </header>
+      <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto p-3">
+        {shown === 0 ? (
+          <p className="px-2 py-6 text-center text-sm text-grey">
+            {filter === "open"
+              ? "No open comments. Select some text and choose Comment to start one."
+              : "No resolved comments yet."}
+          </p>
+        ) : (
+          <ThreadsSidebar filter={filter} sort="position" />
+        )}
+      </div>
+    </aside>
   );
 }
 

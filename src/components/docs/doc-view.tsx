@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudOff, Eye, FileText, Lock, LockOpen, MoreHorizontal, SmilePlus, Trash2 } from "lucide-react";
+import { CloudOff, Eye, FileText, Lock, LockOpen, MessageSquare, MoreHorizontal, SmilePlus, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -91,6 +91,8 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
     }, delay);
   }
 
+  const [showComments, setShowComments] = useState(false);
+
   const onReady = useCallback((editor: AnyEditor) => {
     editorRef.current = editor;
   }, []);
@@ -138,8 +140,15 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
             else if (data === false) toast(`${name} can't open this doc, so they weren't notified.`);
           });
       },
+      allMembers: initial.members,
+      commented: ({ kind, userIds, excerpt }) => {
+        // A new thread tells the doc's creator; a reply tells everyone already in the thread.
+        const ids = kind === "thread" ? (doc.createdBy ? [doc.createdBy] : []) : userIds;
+        if (ids.length === 0) return;
+        void createClient().rpc("comment_in_doc", { p_doc: doc.id, p_users: ids, p_excerpt: excerpt });
+      },
     }),
-    [doc.id, editable, initial.boards, mentionable, toast],
+    [doc.id, doc.createdBy, editable, initial.boards, initial.members, mentionable, toast],
   );
 
   function insertItem(editor: AnyEditor, item: PickedItem) {
@@ -188,6 +197,16 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
           {isPrivate && <Lock size={12} className="ml-1.5 inline align-[-1px]" aria-label="Private" />}
         </p>
         <SaveStatus status={status} editable={editable} />
+        <button
+          type="button"
+          onClick={() => setShowComments((v) => !v)}
+          aria-pressed={showComments}
+          aria-label="Comments"
+          title="Comments"
+          className={`tap flex items-center justify-center rounded-md p-1.5 hover:bg-wash ${showComments ? "bg-wash text-ink" : "text-grey"}`}
+        >
+          <MessageSquare size={18} />
+        </button>
         {others.length > 0 && (
           <div className="flex -space-x-1.5" aria-label={`${others.length} ${others.length === 1 ? "other person" : "others"} here`}>
             {others.slice(0, 5).map((p) => (
@@ -321,7 +340,14 @@ function LoadedDoc({ initial, sync, workspaceName }: { initial: DocData; sync: D
         </div>
         <div className="mt-6">
           <DocContext.Provider value={ctx}>
-            <DocEditor sync={sync} me={me} editable={editable} onReady={onReady} />
+            <DocEditor
+              sync={sync}
+              me={me}
+              editable={editable}
+              onReady={onReady}
+              showComments={showComments}
+              onCloseComments={() => setShowComments(false)}
+            />
           </DocContext.Provider>
         </div>
         {picking && (

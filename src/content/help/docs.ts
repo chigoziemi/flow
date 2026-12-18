@@ -20,6 +20,8 @@ Type **/** on an empty line to add a block: headings, bulleted, numbered and che
 - Hover over a block and use the **⠿** handle to drag it somewhere else, or **+** to add a block below.
 - Drop an image or file onto the page to upload it (up to 10 MB).
 
+Docs are always written on a light page, even when Flow is in dark mode. On a phone, the text uses the full width of the screen, so use **/** to add blocks there.
+
 Everything saves as you type. The top of the page says **Saved**, or **Offline** if your connection drops; your changes save as soon as you're back.
 
 ## Write together

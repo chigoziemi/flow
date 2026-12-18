@@ -47,6 +47,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${plexSans.variable} ${newsreader.variable} ${plexMono.variable}`}>
       <head>
+        {/* The phone's status bar and browser chrome match the top bar (black, or cream in dark
+            mode). Rendered here rather than through `viewport` so React sets them once and the
+            appearance script can retarget them for Light or Dark without being undone. */}
+        <meta name="theme-color" id="flow-tc-light" media="(prefers-color-scheme: light)" content={BAR.light} suppressHydrationWarning />
+        <meta name="theme-color" id="flow-tc-dark" media="(prefers-color-scheme: dark)" content={BAR.dark} suppressHydrationWarning />
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
       </head>
       <body>

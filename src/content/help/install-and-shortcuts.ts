@@ -16,7 +16,9 @@ Flow runs in your browser, and you can also install it so it opens in its own wi
 
 If you lose your connection, Flow tells you and picks up again when you're back online.
 
-## On a phone
+## On a phone or tablet
+
+Flow fits any screen, from small phones to tablets, and folding phones open or closed. Turn a phone or tablet sideways, or unfold it, and the page rearranges itself. Installed, Flow keeps clear of the notch, camera and home bar.
 
 Everything works on a phone. The sidebar opens from the menu button at the top left. Some things work a little differently on a touch screen:
 

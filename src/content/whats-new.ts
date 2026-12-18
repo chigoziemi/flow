@@ -7,6 +7,18 @@ import type { WhatsNewEntry } from "@/lib/help";
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     date: "2026-12-18",
+    title: "Made for every phone and tablet",
+    body: `Flow now fits every screen, from small Android phones and iPhones to tablets and folding phones, open or closed:
+- the page always fits between the browser bars, and the installed app keeps clear of the notch, camera and home bar,
+- tapping a text box no longer zooms the page in on iPhone,
+- bigger buttons for fingers in the top bar and board header,
+- dialogs sit higher on phones so the keyboard doesn't hide them,
+- on small phones the table shows more columns next to the name,
+- docs are always on a light page, use the full phone width, and long docs scroll to the end.`,
+    article: "install-and-shortcuts",
+  },
+  {
+    date: "2026-12-18",
     title: "Light, dark, and your own accent colour",
     body: `Flow no longer has to follow your device's dark mode. Open the menu under your initials and choose **Light**, **Dark** or **Auto**, or go to **Account settings → Appearance** to also pick an accent colour: ochre, forest, slate blue, plum, teal or terracotta. Your choice follows you to every device.`,
     article: "account-settings",

@@ -983,6 +983,7 @@ export type Database = {
       set_doc_private: { Args: { p_doc: string; p_private: boolean }; Returns: undefined }
       trash_doc: { Args: { p_doc: string }; Returns: string }
       mention_in_doc: { Args: { p_doc: string; p_user: string }; Returns: boolean }
+      comment_in_doc: { Args: { p_doc: string; p_users: string[]; p_excerpt: string }; Returns: number }
       create_item_doc: { Args: { p_item: string }; Returns: string }
       set_board_access: { Args: { p_board: string; p_can_edit: boolean; p_user: string }; Returns: undefined }
       set_board_archived: { Args: { p_archived: boolean; p_board: string }; Returns: undefined }
