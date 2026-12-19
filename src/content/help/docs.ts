@@ -44,7 +44,7 @@ Flow keeps earlier versions of every doc as you write. Choose the **clock** at t
 
 - Choose a version to see the doc as it was. The doc is read-only while you look; close the history to go back to writing.
 - A new version starts when nobody has written for 10 minutes, after an hour of writing, or when someone else picks the doc up after a short pause, so one person's changes can be undone without losing another's.
-- Choose the **bookmark** to save the doc as it is now as a named version, such as "Sent to the client". Choose **⋯** on any version to name it. Named versions are kept for good; Flow keeps the latest 200 others.
+- To mark a moment, such as "Sent to the client", choose **⋯ → Name this version** on the current version or any earlier one. Choose the **bookmark** to see only the named ones. Named versions are kept for good; Flow keeps the latest 200 others.
 - Choose **⋯ → Restore** to bring a version back. Everyone in the doc sees it at once, and the history shows it as restored, so the version you replaced is still there if you change your mind.
 - People with view-only access can look through versions but can't name or restore them.
 

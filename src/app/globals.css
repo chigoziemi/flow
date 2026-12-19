@@ -353,5 +353,9 @@ html {
   color: var(--ink);
 }
 .flow-history .bn-versioning-sidebar .bn-snapshot.selected * {
-  color: inherit;
+  color: inherit !important;
+}
+.flow-history .bn-versioning-sidebar .bn-snapshot.selected input::placeholder {
+  color: var(--ink) !important;
+  opacity: 1;
 }
